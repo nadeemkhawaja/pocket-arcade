@@ -229,8 +229,39 @@ function drawMedalIcon(g, x, y, s, got) {
   g.restore();
 }
 
+/** Blinking arrows at the screen edge for enemies and enemy shots about to come into view. */
+function drawThreats(g) {
+  if (game.state !== 'play' || game.demo || !game.hero || game.hero.dead) return;
+  const cx = game.camX;
+  const marks = [];
+  for (const e of game.foes) {
+    if (e.st === 'dead' || e.st === 'para') continue;
+    const sx = e.x - cx;
+    if (sx < -2 && sx > -110) marks.push([-1, e.y - 14, -sx]);
+    else if (sx > W + 2 && sx < W + 110) marks.push([1, e.y - 14, sx - W]);
+  }
+  for (const s of game.shots) {
+    if (s.mine || s.gone) continue;
+    const sx = s.x - cx;
+    if (sx < 0 && sx > -90 && s.vx > 0) marks.push([-1, s.y, -sx]);
+    else if (sx > W && sx < W + 90 && s.vx < 0) marks.push([1, s.y, sx - W]);
+  }
+  if (!marks.length) return;
+  const on = Math.floor(game.t * 8) % 2 === 0;
+  for (const [side, wy, d] of marks) {
+    const y = clamp(Math.round(wy), HUD_H + 8, H - 10);
+    const near = d < 45;
+    if (!near && !on) continue;
+    const col = near ? '#ff4a3a' : '#ffb04a';
+    const x = side < 0 ? 3 : W - 4;
+    // the tip sits on the screen edge and the arrow widens inward, so it points at the threat
+    for (let i = 0; i < 4; i++) rect(g, x - side * i, y - i, 1, i * 2 + 1, i === 0 ? '#ffffff' : col);
+  }
+}
+
 /* ---- banners --------------------------------------------------------------------- */
 function drawBanners(g) {
+  drawThreats(g);
   const S = game.bossSeq;
   if (game.state === 'play' && S && S.st === 'warn' && S.t > 0.2) {
     const a = 0.55 + 0.45 * Math.sin(S.t * 14);

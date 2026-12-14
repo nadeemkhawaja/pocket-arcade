@@ -2,7 +2,14 @@
    Menus: boot, title, attract loop, how to play, options, pause, name entry
    ========================================================================== */
 
-const TITLE_ITEMS = ['START MISSION', 'HOW TO PLAY', 'HIGH SCORES', 'MEDALS', 'OPTIONS'];
+const TITLE_ITEMS = ['START MISSION', 'HOW TO PLAY', 'HIGH SCORES', 'MEDALS', 'OPTIONS', 'BACK TO ARCADE'];
+
+/** Leave the game for the Pocket Arcade landing page. */
+function goArcadeHome() {
+  chip.sfx('select');
+  try { chip.stopMusic(); } catch (e) { /* audio not started */ }
+  setTimeout(() => { location.href = '../index.html'; }, 120);
+}
 const SETUP_ITEMS = ['LEVEL', 'STAGE', 'OUTFIT', 'INVINCIBLE', 'DEPLOY'];
 const OPTION_ITEMS = ['MUSIC', 'EFFECTS', 'GLOW FX', 'SCREEN SHAKE', 'TOUCH PAD', 'BACK'];
 const PAUSE_ITEMS = ['RESUME', 'RESTART STAGE', 'OPTIONS', 'QUIT GAME'];
@@ -44,6 +51,7 @@ function updateMenus(dt, I, P) {
       else if (act === 2) { chip.sfx('select'); setState('scores'); game.attract = false; }
       else if (act === 3) { chip.sfx('select'); setState('medals'); }
       else if (act === 4) { chip.sfx('select'); game.optFrom = 'title'; setState('options'); }
+      else if (act === 5) goArcadeHome();
       if (game.idleT > 22) { game.idleT = 0; game.attract = true; setState('scores'); }
       break;
     }
