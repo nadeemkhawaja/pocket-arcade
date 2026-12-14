@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Pocket Arcade</title>
-<meta name="description" content="Two free browser arcade games for phones and computers: Dagger Raid, a side-scrolling commando knife fighter, and Ace Rally Tennis, with webcam, keyboard and touch swings.">
+<meta name="description" content="Six free browser games for phones and computers: Dagger Raid, a side-scrolling commando knife fighter, Ace Rally Tennis, with webcam, keyboard and touch swings, Dragon Pagoda, a kung fu climb through five guarded floors, Redline Coast, an open-road racer, Iron Alley, a two-player street brawler, and Pickleball Tour Pro 3D.">
 <meta property="og:title" content="Pocket Arcade">
-<meta property="og:description" content="Two free browser arcade games: Dagger Raid and Ace Rally Tennis. No download, no sign up.">
+<meta property="og:description" content="Six free browser games: Dagger Raid, Ace Rally Tennis, Dragon Pagoda, Redline Coast, Iron Alley and Pickleball Tour Pro 3D. No download, no sign up.">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#0b0e17">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600&family=Press+Start+2P&display=swap">
 <style>
-/* Layout: an arcade marquee over two "cabinets" (screen bezel + game card) that stack on phones.
+/* Layout: an arcade marquee over six "cabinets" (screen bezel + game card) that stack on phones.
    One deliberate look: a dark arcade hall, so the palette is fixed rather than theme-switched. */
 :root {
   --bg: #0b0e17;
@@ -28,6 +28,8 @@
   --red-deep: #9e2118;
   --optic: #d9f23f;
   --optic-deep: #7f9214;
+  --gold: #f2b83a;
+  --gold-deep: #9a6a12;
   --f-pix: "Press Start 2P", ui-monospace, "Courier New", monospace;
   --f-body: "Chakra Petch", "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
   color-scheme: dark;
@@ -49,7 +51,7 @@ body::after {
 }
 a { color: inherit; }
 .wrap {
-  max-width: 1120px; margin: 0 auto;
+  max-width: 1240px; margin: 0 auto;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
   padding-block: max(28px, env(safe-area-inset-top, 0px)) max(28px, env(safe-area-inset-bottom, 0px));
@@ -68,13 +70,21 @@ h1 span { color: var(--red); }
 .lede { margin: 0; max-width: 34ch; color: var(--dim); font-size: 19px; text-wrap: balance; }
 
 /* ---- cabinets ---- */
-.cabinets { display: grid; gap: 26px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); }
+.cabinets { display: grid; gap: 26px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+/* two columns: centre the third cabinet under the first two instead of leaving it stranded */
+@media (min-width: 738px) and (max-width: 1105px) {
+  .cab:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - 13px); }
+}
 .cab {
   --acc: var(--red); --acc-deep: var(--red-deep); --acc-ink: #fff;
   background: var(--panel); border: 1px solid var(--line); border-radius: 18px;
   padding: 14px; display: grid; grid-template-rows: auto 1fr; gap: 16px; min-width: 0;
 }
 .cab--tennis { --acc: var(--optic); --acc-deep: var(--optic-deep); --acc-ink: #1a2200; }
+.cab--pagoda { --acc: var(--gold); --acc-deep: var(--gold-deep); --acc-ink: #2a1400; }
+.cab--redline { --acc: #ff3d5a; --acc-deep: #a8143a; --acc-ink: #ffffff; }
+.cab--iron { --acc: #ff8a1a; --acc-deep: #a84a08; --acc-ink: #1a0a00; }
+.cab--pickle { --acc: #00ffa3; --acc-deep: #00a86a; --acc-ink: #00241a; }
 .screen {
   display: block; position: relative; border-radius: 10px; overflow: hidden;
   background: var(--bezel); padding: 10px; border: 1px solid #1b2234;
@@ -86,7 +96,7 @@ h1 span { color: var(--red); }
   box-shadow: 0 0 28px color-mix(in srgb, var(--acc) 30%, transparent);
   transition: transform 0.25s ease, filter 0.25s ease;
 }
-.cab--tennis .screen img { image-rendering: auto; }
+.cab--tennis .screen img, .cab--pagoda .screen img, .cab--redline .screen img, .cab--iron .screen img, .cab--pickle .screen img { image-rendering: auto; }
 .screen:hover img, .screen:focus-visible img { transform: scale(1.015); filter: brightness(1.08); }
 .screen::after {
   content: "PLAY"; position: absolute; right: 18px; bottom: 18px;
@@ -142,7 +152,7 @@ footer p { margin: 0; max-width: 62ch; }
   <header class="marquee">
     <p class="freeplay">FREE PLAY</p>
     <h1>POCKET <span>ARCADE</span></h1>
-    <p class="lede">Two original arcade games that run right in your browser, on a phone or a computer.</p>
+    <p class="lede">Six original games that run right in your browser, on a phone or a computer.</p>
   </header>
 
   <section class="cabinets" aria-label="Games">
@@ -152,16 +162,16 @@ footer p { margin: 0; max-width: 62ch; }
       </a>
       <div class="card">
         <h2>DAGGER RAID</h2>
-        <p>A side-scrolling commando raid. Fight through four stages with a combat knife, climb ladders, free captives, grab special weapons and take down four bosses.</p>
+        <p>A side-scrolling commando raid in hand-drawn HD. Chain knife combos, roll through gunfire, somersault between decks, duel enemy ninjas and bring down four bosses.</p>
         <ul class="facts" aria-label="Ways to play">
-          <li>Keyboard</li><li>Gamepad</li><li>Phone touch pad</li><li>Modern or Arcade rules</li>
+          <li>Keyboard</li><li>Gamepad</li><li>Phone touch pad</li><li>4 levels</li><li>Invincible mode</li><li>Medals</li>
         </ul>
         <ul class="keys" aria-label="Keyboard controls">
           <li><kbd class="arrow">&#8592;</kbd><kbd class="arrow">&#8594;</kbd> move</li>
           <li><kbd>Z</kbd> knife</li>
           <li><kbd>X</kbd> jump</li>
           <li><kbd>C</kbd> special</li>
-          <li><kbd>P</kbd> pause</li>
+          <li><kbd>V</kbd> dash</li>
         </ul>
         <p class="record" id="recDagger" hidden></p>
         <a class="play" href="dagger-raid/">PLAY DAGGER RAID</a>
@@ -174,9 +184,9 @@ footer p { margin: 0; max-width: 62ch; }
       </a>
       <div class="card">
         <h2>ACE RALLY TENNIS</h2>
-        <p>Bright stadium tennis with real scoring. Raise your hand at the webcam to swing, or play with the keyboard or touch screen against computer players.</p>
+        <p>Bright stadium tennis with real scoring. Raise your hand at the webcam to swing, or play with the keyboard or touch screen. Time three perfect swings to charge a power shot.</p>
         <ul class="facts" aria-label="Ways to play">
-          <li>Webcam swings</li><li>Keyboard</li><li>Phone touch</li>
+          <li>Webcam swings</li><li>Keyboard</li><li>Phone touch</li><li>4 opponents</li><li>Invincible mode</li><li>Medals</li>
         </ul>
         <ul class="keys" aria-label="Keyboard controls">
           <li><kbd>SPACE</kbd> swing</li>
@@ -186,6 +196,84 @@ footer p { margin: 0; max-width: 62ch; }
         </ul>
         <p class="record" id="recTennis" hidden></p>
         <a class="play" href="tennis/">PLAY TENNIS</a>
+      </div>
+    </article>
+    <article class="cab cab--pagoda">
+      <a class="screen" href="dragon-pagoda/" aria-label="Play Dragon Pagoda">
+        <img src="assets/dragon-pagoda.webp" width="1152" height="648" alt="Dragon Pagoda gameplay: a kung fu fighter on a moonlit rooftop terrace beside a red column with a gold dragon coiled around it">
+      </a>
+      <div class="card">
+        <h2>DRAGON PAGODA</h2>
+        <p>A kung fu climb in hand-drawn HD. Punch, kick and dash your way up five pagoda floors, swing nunchaku and staff, throw shuriken, and defeat five guardians to free the Grandmaster.</p>
+        <ul class="facts" aria-label="Ways to play">
+          <li>Keyboard</li><li>Gamepad</li><li>Phone touch pad</li><li>Two fighters</li><li>4 levels</li><li>Invincible mode</li><li>Medals</li>
+        </ul>
+        <ul class="keys" aria-label="Keyboard controls">
+          <li><kbd class="arrow">&#8592;</kbd><kbd class="arrow">&#8594;</kbd> move</li>
+          <li><kbd>Z</kbd> punch</li>
+          <li><kbd>X</kbd> kick</li>
+          <li><kbd>SPACE</kbd> jump</li>
+          <li><kbd>C</kbd> chi wave</li>
+        </ul>
+        <a class="play" href="dragon-pagoda/">PLAY DRAGON PAGODA</a>
+      </div>
+    </article>
+    <article class="cab cab--redline">
+      <a class="screen" href="redline-coast/" aria-label="Play Redline Coast">
+        <img src="assets/redline-coast.webp" width="1152" height="648" alt="Redline Coast gameplay: a red sports car on a palm-lined coast road at sunset, chasing a rival past the sea">
+      </a>
+      <div class="card">
+        <h2>REDLINE COAST</h2>
+        <p>A classic sprite-scaling road racer in the arcade style. Start 8th and fight to 1st across five stages, from a sunset bay to an aurora ridge: nail a rocket start, drift the hairpins, fire the nitro, dive through tunnels and outrun the police.</p>
+        <ul class="facts" aria-label="Ways to play">
+          <li>Keyboard</li><li>Gamepad</li><li>Slide-to-steer touch</li><li>Three cars</li><li>4 levels</li><li>Medals</li>
+        </ul>
+        <ul class="keys" aria-label="Keyboard controls">
+          <li><kbd class="arrow">&#8592;</kbd><kbd class="arrow">&#8594;</kbd> steer</li>
+          <li><kbd class="arrow">&#8593;</kbd> gas</li>
+          <li><kbd>Z</kbd> brake, drift</li>
+          <li><kbd>SPACE</kbd> nitro</li>
+        </ul>
+        <a class="play" href="redline-coast/">PLAY REDLINE COAST</a>
+      </div>
+    </article>
+    <article class="cab cab--iron">
+      <a class="screen" href="iron-alley/" aria-label="Play Iron Alley">
+        <img src="assets/iron-alley.webp" width="1152" height="648" alt="Iron Alley gameplay: Kade grabs a punk by the head in front of brick shopfronts and neon signs in a night market">
+      </a>
+      <div class="card">
+        <h2>IRON ALLEY</h2>
+        <p>A two-player street brawler. Pick Kade or Suki and fight through four districts, from a neon night market to a rain-soaked rooftop: the back elbow, head grabs with knees and over-the-head throws, arm pins to break free from, oil drums, pits, and a boss at the end of every street.</p>
+        <ul class="facts" aria-label="Ways to play">
+          <li>2 players, one keyboard</li><li>Gamepads</li><li>Phone touch pad</li><li>4 bosses</li><li>4 levels</li><li>Medals</li>
+        </ul>
+        <ul class="keys" aria-label="Keyboard controls">
+          <li><kbd class="arrow">&#8592;</kbd><kbd class="arrow">&#8594;</kbd><kbd class="arrow">&#8593;</kbd><kbd class="arrow">&#8595;</kbd> move</li>
+          <li><kbd>Z</kbd> punch</li>
+          <li><kbd>X</kbd> kick</li>
+          <li><kbd>C</kbd> jump</li>
+        </ul>
+        <a class="play" href="iron-alley/">PLAY IRON ALLEY</a>
+      </div>
+    </article>
+
+    <article class="cab cab--pickle">
+      <a class="screen" href="pickleball/" aria-label="Play Pickleball Tour Pro 3D">
+        <img src="assets/pickleball-tour-pro.webp" width="1152" height="648" alt="Pickleball Tour Pro 3D gameplay: a doubles match on a floating court on a mountain lake at golden hour">
+      </a>
+      <div class="card">
+        <h2>PICKLEBALL TOUR PRO 3D</h2>
+        <p>Championship pickleball in 3D. Play doubles or singles against a rated AI tour across six venues, from a floating court on a mountain lake to the top deck of a cruise ship: drive, dink and lob, mind the kitchen and the two-bounce rule, and swing with your webcam if you like.</p>
+        <ul class="facts" aria-label="Ways to play">
+          <li>Doubles or singles</li><li>6 venues</li><li>3 AI ratings</li><li>Webcam swing</li><li>Phone touch</li>
+        </ul>
+        <ul class="keys" aria-label="Keyboard controls">
+          <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</li>
+          <li><kbd>Space</kbd> drive</li>
+          <li><kbd>E</kbd> dink</li>
+          <li><kbd>Q</kbd> lob</li>
+        </ul>
+        <a class="play" href="pickleball/">PLAY PICKLEBALL</a>
       </div>
     </article>
   </section>
