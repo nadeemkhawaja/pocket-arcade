@@ -37,11 +37,9 @@ function layout() {
   B.toggle('portrait', portrait);
   let gx = 0, gy = 0, gw = vw, gh = vh, zoom = 1;
   if (touchOn && portrait) {
-    // upright phone: the fight takes the top of the screen, the pad sits below it, clear of the action
-    gy = Math.max(0, safe.t);
+    // upright phone: the street fills the screen from edge to edge, with the pad over its lower part
     const baseH = (vw * H) / W;
-    const room = vh - gy - Math.min(vh * 0.36, 300);
-    zoom = clamp(room / baseH, 1, 2.4);
+    zoom = clamp(vh / baseH, 1, 4.4);
     gh = baseH * zoom;
   } else if (touchOn) {
     // handheld landscape: the pad lives in side panels, the screen sits between them
@@ -61,6 +59,8 @@ function layout() {
   view.dy = (H * (zoom - 1)) / 2;
   view.ox = Math.round(gx * dpr + (gw * dpr - W * s) / 2);
   view.oy = Math.round(gy * dpr + (gh * dpr - H * zoom * s) / 2);
+  view.port = touchOn && portrait; view.st = (safe.t * dpr) / s; view.sb = (safe.b * dpr) / s;
+  view.pad = view.port ? ((Math.min(vw * 0.4, vh * 0.3, 176) + 44 + Math.max(14, safe.b)) * dpr) / s : 0;
   document.documentElement.style.setProperty('--game-bottom', Math.round((view.oy + H * zoom * s) / dpr) + 'px');
 }
 function layoutTouch() { layout(); }
@@ -124,6 +124,8 @@ function frame(now) {
   const tv = touchVisible();
   if (tv !== lastTouchState) { lastTouchState = tv; layout(); }
   document.body.classList.toggle('driving', (game.state === 'play' || game.state === 'intro') && !game.demo);
+  const sp = $('bSpecial'), hot = game.heroes[0] && game.heroes[0].meter >= 100;
+  if (sp && sp.classList.contains('hot') !== !!hot) { sp.classList.toggle('hot', !!hot); sp.querySelector('small').textContent = hot ? 'FURY' : 'SPIN'; sp.querySelector('b').textContent = hot ? 'F' : 'S'; }
   let steps = 0;
   while (acc >= STEP && steps < 8) {
     if (steps === 0) updateGame(STEP, input.held, takeInput());
@@ -193,7 +195,7 @@ function boot() {
       }
       if (!quiet) renderFrame();
     },
-    render: renderFrame, newGame, startStage, setState, layout, updateGame, award, nextStage, stageCleared, toTitle, qualifies, newFoe, addItem, spawnWave, landHit, knockDown, startAttack, nextWave
+    render: renderFrame, newGame, startStage, setState, layout, updateGame, award, nextStage, stageCleared, toTitle, qualifies, newFoe, addItem, spawnWave, landHit, knockDown, startAttack, nextWave, hurl, grab, unleash, bossArt, addZone
   };
 }
 

@@ -104,7 +104,7 @@ body.portrait #dpad { bottom: calc(var(--gb) + 40px); }
 }
 
 /* arcade layout: PUNCH and KICK on the bottom row, CHI and JUMP staggered above them */
-#btns { position: absolute; right: var(--gr); bottom: calc(var(--gb) + 6px); width: calc(var(--bk) * 2 + 12px); height: calc(var(--bk) * 1.3 + var(--bj) + 12px); pointer-events: none; }
+#btns { position: absolute; right: var(--gr); bottom: calc(var(--gb) + 6px); width: calc(var(--bk) * 2 + 12px); height: calc(var(--bk) + var(--bs) * 2 + 24px); pointer-events: none; }
 body.portrait #btns { bottom: calc(var(--gb) + 40px); }
 .tbtn {
   position: absolute; border-radius: 50%; border: 0; padding: 0; margin: 0; pointer-events: auto; touch-action: none;
@@ -120,6 +120,9 @@ body.portrait #btns { bottom: calc(var(--gb) + 40px); }
 #bJump { width: var(--bj); height: var(--bj); right: calc((var(--bk) - var(--bj)) / 2); bottom: calc(var(--bk) * 1.3 + 10px); background: radial-gradient(circle at 40% 32%, #6ae0b0, var(--jump) 55%, var(--jump-deep)); }
 #bChi { width: var(--bs); height: var(--bs); left: calc((var(--bk) - var(--bs)) / 2); bottom: calc(var(--bk) + 12px); background: radial-gradient(circle at 40% 32%, #ffe080, var(--chi) 55%, var(--chi-deep)); color: #2a1c00; }
 #bChi b { text-shadow: none; }
+#bDash { width: var(--bs); height: var(--bs); left: calc((var(--bk) - var(--bs)) / 2); bottom: calc(var(--bk) + var(--bs) + 24px); background: radial-gradient(circle at 40% 32%, #cbb6ff, #7a58d0 55%, #41288a); }
+body.menu #touch { visibility: hidden; }
+body.menu #touch * { pointer-events: none !important; }
 
 #tPause {
   position: absolute; pointer-events: auto; touch-action: none;

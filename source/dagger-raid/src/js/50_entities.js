@@ -6,10 +6,10 @@ const RUN_V = 78, CLIMB_V = 56, JUMP_V = 236, MAX_FALL = 330;
 
 /* ---- difficulty ---------------------------------------------------------------- */
 const DIFFS = {
-  recruit: { id: 'recruit', name: 'RECRUIT', hp: 5, lives: 3, speed: 0.86, spawn: 0.72, bullet: 0.84, tele: 1.3, bossHp: 0.8, blurb: 'FIVE HITS PER LIFE. SLOWER ENEMIES, LONGER WARNINGS.' },
-  soldier: { id: 'soldier', name: 'SOLDIER', hp: 3, lives: 2, speed: 1, spawn: 1, bullet: 1, tele: 1, bossHp: 1, blurb: 'THREE HITS PER LIFE. THE MISSION AS BRIEFED.' },
-  veteran: { id: 'veteran', name: 'VETERAN', hp: 2, lives: 2, speed: 1.1, spawn: 1.22, bullet: 1.12, tele: 0.86, bossHp: 1.2, blurb: 'TWO HITS PER LIFE. FASTER SHOTS, BIGGER PATROLS.' },
-  elite: { id: 'elite', name: 'ELITE', hp: 1, lives: 2, speed: 1.18, spawn: 1.4, bullet: 1.22, tele: 0.74, bossHp: 1.4, blurb: 'ONE HIT AND YOU ARE DOWN. CLASSIC ARCADE RULES.' }
+  recruit: { id: 'recruit', name: 'RECRUIT', hp: 5, lives: 3, speed: 0.86, spawn: 0.72, bullet: 0.84, tele: 1.3, bossHp: 0.8, crowd: 1, blurb: 'FIVE HITS PER LIFE. SLOWER ENEMIES, LONGER WARNINGS.' },
+  soldier: { id: 'soldier', name: 'SOLDIER', hp: 3, lives: 2, speed: 1, spawn: 1, bullet: 1, tele: 1, bossHp: 1, crowd: 2, blurb: 'THREE HITS PER LIFE. THE MISSION AS BRIEFED.' },
+  veteran: { id: 'veteran', name: 'VETERAN', hp: 2, lives: 2, speed: 1.1, spawn: 1.22, bullet: 1.12, tele: 0.86, bossHp: 1.2, crowd: 3, blurb: 'TWO HITS PER LIFE. FASTER SHOTS, BIGGER PATROLS.' },
+  elite: { id: 'elite', name: 'ELITE', hp: 1, lives: 2, speed: 1.18, spawn: 1.4, bullet: 1.22, tele: 0.74, bossHp: 1.4, crowd: 4, blurb: 'ONE HIT AND YOU ARE DOWN. CLASSIC ARCADE RULES.' }
 };
 const DIFF_ORDER = ['recruit', 'soldier', 'veteran', 'elite'];
 /** Scale a wind-up by the difficulty: easier levels give longer warnings. */
@@ -43,6 +43,10 @@ function distBox(b, x, y) {
   const dx = Math.max(b.x0 - x, 0, x - b.x1), dy = Math.max(b.y0 - y, 0, y - b.y1);
   return Math.hypot(dx, dy);
 }
+/** The stretch of the stage the player can actually see: narrower than the field on an upright phone. */
+function seenL() { return game.camX + (view.zoom > 1.001 ? view.pan : 0); }
+function seenR() { return seenL() + W / Math.max(1, view.zoom); }
+function inSight(x, m) { return x > seenL() + m && x < seenR() - m; }
 function onScreen(x, m) { return x > game.camX - m && x < game.camX + W + m; }
 
 /** Shared platformer integration for anything with feet. Returns true on landing. */
@@ -78,6 +82,8 @@ const MELEE = {
 const COMBO = ['stab', 'slash', 'thrust'];
 const AMMO_CAP = { tri: 9, gren: 9, rocket: 9, star: 24, flame: 99 };
 
+const GUARD_MAX = 3, PERFECT_T = 0.16;
+
 function makeHero(x) {
   return {
     x, y: GROUND_Y, vx: 0, vy: 0, face: 1, ground: true, climb: null, dropY: null, crouch: false, act: null,
@@ -85,6 +91,7 @@ function makeHero(x) {
     wpn: null, ammo: 0, blade: 'knife', bladeN: 0, flash: 0, pose: null,
     airJumps: maxAir(), airDash: false, flipT: -1, roll: null, dashCD: 0, counterT: 0, combo: 0, comboT: 0,
     wallSide: 0, wallT: 0, wallLock: 0, sliding: false, tapDir: 0, tapT: -9, jumpCut: true, jumpT: 0, pogo: 0,
+    guard: false, gT: 0, gMeter: GUARD_MAX, gRest: 0, gBreak: 0, gInv: 0, gEnd: -9, gHit: 0,
     ghosts: [], stepD: 0, shieldT: 0, flameT: 0, flameSnd: 0
   };
 }
@@ -199,6 +206,9 @@ function updateHero(h, dt, I, P) {
   h.comboT = Math.max(0, h.comboT - dt);
   h.wallLock = Math.max(0, h.wallLock - dt);
   h.flameT = Math.max(0, h.flameT - dt);
+  h.gBreak = Math.max(0, h.gBreak - dt);
+  h.gInv = Math.max(0, h.gInv - dt);
+  h.gHit = Math.max(0, h.gHit - dt);
   if (h.comboT <= 0 && !h.act) h.combo = 0;
   if (h.flipT >= 0) { h.flipT += dt; if (h.flipT > 0.42) h.flipT = -1; }
   let dir = (I.right ? 1 : 0) - (I.left ? 1 : 0);
@@ -212,13 +222,16 @@ function updateHero(h, dt, I, P) {
     h.tapDir = d; h.tapT = game.t;
   }
   if (P.dash) dashDir = dir || h.face;
-  if (h.roll) { updateRoll(h, dt, dir); return; }
+  if (h.roll) { h.guard = false; updateRoll(h, dt, dir); return; }
   if (dashDir && h.dashCD <= 0 && h.hurtT <= 0 && (h.ground || h.climb || !h.airDash)) {
     if (h.climb) { h.climb = null; h.ground = false; }
+    h.guard = false;
     startRoll(h, dashDir);
     updateRoll(h, dt, dir);
     return;
   }
+
+  updateGuard(h, dt, I);
 
   if (h.act) {
     const a = h.act;
@@ -258,11 +271,12 @@ function updateHero(h, dt, I, P) {
     const a = h.act, M = a && MELEE[a.type];
     const flaming = !!(a && a.type === 'flame');
     const lockAct = !!(a && h.ground && a.type !== 'jstab' && a.type !== 'toss' && !flaming);
-    h.crouch = lockAct ? a.type === 'cstab' || a.type === 'recover' : h.ground && I.down && !flaming;
+    h.crouch = lockAct ? a.type === 'cstab' || a.type === 'recover' : h.ground && I.down && !flaming && !h.guard;
     if (h.ground) {
       h.airJumps = maxAir(); h.airDash = false; h.sliding = false; h.pogo = 0;
       if (h.hurtT > 0) h.vx = approach(h.vx, 0, 200 * dt);
       else if (a && a.type === 'thrust' && a.lunge && a.t < 0.15) h.vx = h.face * 150;
+      else if (h.guard || h.gBreak > 0) h.vx = approach(h.vx, 0, 420 * dt);
       else if (h.crouch || lockAct) h.vx = approach(h.vx, 0, 1500 * dt);
       else h.vx = approach(h.vx, dir * RUN_V * (flaming ? 0.5 : 1), (dir ? 1150 : 1400) * dt);
       if (dir && !lockAct && !flaming && h.hurtT <= 0) h.face = dir;
@@ -278,7 +292,7 @@ function updateHero(h, dt, I, P) {
     }
 
     const busy = lockAct && (M ? a.t < M.a1 : true);
-    if (h.jbuf > 0 && !busy && h.hurtT <= 0) {
+    if (h.jbuf > 0 && !busy && h.hurtT <= 0 && h.gBreak <= 0) {
       if (h.ground || h.coyote > 0) {
         h.jbuf = 0;
         if (I.down && h.ground && h.y < GROUND_Y - 1) { h.dropY = h.y; h.ground = false; h.vy = 30; h.crouch = false; h.jumpCut = true; }
@@ -315,7 +329,7 @@ function updateHero(h, dt, I, P) {
   }
 
   const canChain = h.act && MELEE[h.act.type] && h.act.type !== 'dive' && h.ground && h.act.t >= MELEE[h.act.type].a1 + 0.02;
-  if (h.kbuf > 0 && h.hurtT <= 0 && (!h.act || canChain)) {
+  if (h.kbuf > 0 && h.hurtT <= 0 && h.gBreak <= 0 && (!h.act || canChain)) {
     h.kbuf = 0;
     let type;
     if (h.climb) type = 'stab';
@@ -334,6 +348,53 @@ function updateHero(h, dt, I, P) {
     h.runT += d; h.stepD += d;
     if (h.stepD > 15 && !h.act) { h.stepD = 0; chip.sfx('step', { surf: game.st.id }); if (game.st.id !== 'citadel') dust(h.x - h.face * 3, h.y, 1); }
   }
+}
+
+/* ---- guard ------------------------------------------------------------------------- */
+/** Hold guard to stop attacks from the front. Raising it just in time turns the attack back. */
+function updateGuard(h, dt, I) {
+  const want = !!I.guard && h.ground && !h.climb && !h.act && h.hurtT <= 0 && h.gBreak <= 0 && h.jbuf <= 0 && h.kbuf <= 0;
+  if (want && !h.guard) { h.gT = game.t - h.gEnd < 0.3 ? 1 : 0; chip.sfx('tick'); }
+  else if (want) h.gT += dt;
+  if (!want && h.guard) h.gEnd = game.t;
+  h.guard = want;
+  if (h.guard) h.gRest = 0.7;
+  else {
+    h.gRest = Math.max(0, h.gRest - dt);
+    if (h.gRest <= 0 && h.gBreak <= 0) h.gMeter = Math.min(GUARD_MAX, h.gMeter + dt * 1.4);
+  }
+}
+/** Returns 'perfect', 'block' or null when the hit gets through. by: the foe behind a blade attack. */
+function guardCheck(h, dirX, src, by) {
+  if (!h.guard || (dirX && h.face === dirX) || src === 'flame') return null;
+  const heavy = /^(boom|boss)/.test(src || '');
+  const x = h.x + h.face * 9, y = h.y - 18;
+  if (h.gT <= PERFECT_T && !heavy) {
+    h.gInv = 0.3; h.counterT = 1.1; h.gHit = 0.12;
+    h.gMeter = Math.min(GUARD_MAX, h.gMeter + 1);
+    game.slowT = Math.max(game.slowT, 0.2);
+    game.punch = Math.max(game.punch || 0, 0.05);
+    pop(h.x, h.y - 40, 'PERFECT!', '#9fe8ff');
+    chip.sfx('crit'); chip.sfx('clang');
+    game.fx.push({ k: 'ring', x, y, t: 0, life: 0.34, r0: 3, r1: 26, col: '#9fe8ff', w: 1.8 });
+    sparks(x, y, 9, '#dff6ff');
+    if (by && by.st !== 'dead') { setSt(by, 'hurt'); by.stun = 0.75; by.vx = h.face * 70; by.climb = null; by.aiming = false; }
+    game.stageStats.guards++;
+    styleAdd(14); countUp('guard', 5, 'guard');
+    return 'perfect';
+  }
+  h.gMeter -= heavy ? 2 : 1;
+  h.gInv = by || heavy ? 0.4 : 0.05; h.gHit = 0.14;
+  h.vx = -h.face * (heavy ? 130 : 75);
+  chip.sfx('clang'); addShake(heavy ? 3 : 1.2);
+  sparks(x, y, 5, '#ffe27a');
+  game.stageStats.guards++;
+  if (h.gMeter <= 0) {
+    // the guard gives way: no damage from this hit, but the hero is open for a moment
+    h.gMeter = 0; h.guard = false; h.gEnd = game.t; h.gBreak = 0.7; h.gInv = 0.45;
+    pop(h.x, h.y - 40, 'GUARD BROKEN', '#ff8a6a'); chip.sfx('hurt'); addShake(4);
+  }
+  return 'block';
 }
 
 /** A plunging stab lands: a shock ring that knocks down anyone standing right there. */
@@ -414,9 +475,11 @@ function fireSpecial(h) {
 }
 
 /* ---- taking damage ---------------------------------------------------------------- */
-function hurtHero(h, dirX, src) {
-  if (h.dead || h.inv > 0 || game.state !== 'play' || game.cheat) return false;
+function hurtHero(h, dirX, src, by) {
+  if (h.dead || h.inv > 0 || h.gInv > 0 || game.state !== 'play' || game.cheat) return false;
   if (heroDodging(h)) { dodgeCredit(h); return false; }
+  const g = guardCheck(h, dirX, src, by);
+  if (g) return g;
   if (game.invincible) {
     // the shield soaks everything: a spark, a ring and no harm done
     h.shieldT = 0.34; h.inv = 0.3;
@@ -482,6 +545,8 @@ function heroAnim(h) {
     if (h.flipT >= 0) return ['flip', 0];
     return [h.vy < 0 ? 'jumpUp' : 'jumpDown', 0];
   }
+  if (h.gBreak > 0) return ['hurt', 0];
+  if (h.guard) return ['guard', h.gHit > 0 ? 1 : 0];
   if (h.crouch) return ['crouch', 0];
   if (Math.abs(h.vx) > 8) return ['run', h.runT / 6];
   return ['idle', game.t * 1.7];
@@ -515,6 +580,20 @@ function drawHero(g, h, cx) {
   const blinkOut = !h.dead && h.inv > 0 && !game.invincible && Math.floor(h.inv * 20) % 2 === 0;
   if (!blinkOut) spinDraw(g, x, h.y, rot, () => drawSprite(g, 'hero', anim, fr, h.face, x, h.y, h.flash > 0 ? '#ff5a4a' : false));
   SPRITE_SWAP = null;
+  if (!h.dead && (h.guard || h.gMeter < GUARD_MAX - 0.01)) {
+    // guard strength: three small plates over the head
+    for (let i = 0; i < GUARD_MAX; i++) {
+      const f = clamp(h.gMeter - i, 0, 1), px = x - 8.6 + i * 6;
+      rrect(g, px, h.y - 41, 5.2, 2.4, 0.8, 'rgba(6,10,20,0.8)');
+      if (f > 0.05) rrect(g, px + 0.5, h.y - 40.5, 4.2 * f, 1.4, 0.5, h.gBreak > 0 ? '#ff8a6a' : f >= 1 ? '#9fe8ff' : '#5a86a0');
+    }
+  }
+  if (h.guard) {
+    g.save(); g.globalAlpha = h.gT <= PERFECT_T ? 0.95 : 0.4 + (h.gHit > 0 ? 0.5 : 0);
+    g.strokeStyle = '#cfefff'; g.lineWidth = h.gT <= PERFECT_T ? 1.5 : 0.8; g.lineCap = 'round';
+    g.beginPath(); g.arc(x + h.face * 1, h.y - 16, 15, h.face > 0 ? -0.95 : Math.PI - 0.95, h.face > 0 ? 0.95 : Math.PI + 0.95); g.stroke();
+    g.restore();
+  }
   if (h.counterT > 0 && !h.dead) {
     // the counter window: a pale edge on the blade hand
     const a = Math.min(1, h.counterT * 2) * (0.6 + 0.4 * Math.sin(game.t * 30));

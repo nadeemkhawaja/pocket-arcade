@@ -107,11 +107,11 @@ function bossDamage(b, dmg, dir, heavy) {
     pop(b.x, b.y - b.D.h - 20, 'ENRAGED!', '#ff5a4a');
     if (b.kind === 'mirror' && !b.clones.length) { bossSt(b, 'blink'); return; }
   }
-  const armored = b.kind === 'ox' ? b.st !== 'stun' : ['charge', 'dash', 'riposte', 'slam', 'vault', 'leap'].includes(b.st);
+  const armored = b.kind === 'ox' ? b.st !== 'stun' : ['charge', 'dash', 'riposte', 'slam', 'vault', 'leap', 'stun', 'art'].includes(b.st);
   if (!armored && (heavy || ['idle', 'walk', 'cast', 'hurt'].includes(b.st))) {
     bossSt(b, 'hurt'); b.vx = dir * (heavy ? 120 : 60); b.cd = Math.max(b.cd, 0.35);
   }
-  if (b.streak >= 3 && b.st !== 'stun' && b.kind !== 'ox') { b.streak = 0; bossEscape(b); }
+  if (b.streak >= 3 && b.st !== 'stun' && b.st !== 'art' && b.kind !== 'ox') { b.streak = 0; bossEscape(b); }
 }
 
 function bossEscape(b) {

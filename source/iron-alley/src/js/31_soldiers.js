@@ -70,6 +70,10 @@ function tintPal(d, col) {
   if (!m) { m = {}; TINTS.set(d, m); }
   if (m[col]) return m[col];
   const t = {};
+  if (col === '#ffffff') {   // a hit brightens the figure; it never turns see-through
+    for (const key in d) t[key] = typeof d[key] === 'string' && /^#[0-9a-f]{6}$/i.test(d[key]) ? mixHex(d[key], '#fff4e0', 0.62) : d[key];
+    t.ink = d.ink; m[col] = t; return t;
+  }
   for (const key in d) t[key] = typeof d[key] === 'string' && d[key][0] === '#' ? col : d[key];
   t.ink = col; t.tint = true;
   m[col] = t;

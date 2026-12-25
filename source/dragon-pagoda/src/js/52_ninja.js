@@ -345,7 +345,7 @@ function drawArmsHud(g) {
     g.save(); g.translate(x + 4, y + 2.6); g.rotate(game.t * 2); starShape(g, 0, 0, 3); g.fillStyle = '#c8d6e4'; g.fill(); g.restore();
     T(g, 'x' + h.stars, x + 10, y - 1.2, '#e8eef6', { weight: 700, scale: 0.85 });
   }
-  if (game.invincible) {
+  if (game.invincible && !view.port) {
     const bx = 6, by = HUD_H + 4;
     rrect(g, bx, by, 50, 9, 4.5, 'rgba(70,40,170,0.6)');
     T(g, 'INVINCIBLE', bx + 25, by + 0.6, '#efe8ff', { align: 'center', weight: 700, scale: 0.78 });

@@ -76,6 +76,30 @@ function tintPal(d, col) {
   return t;
 }
 
+/* Stage light: shadows lean toward the sky colour, lit planes toward the sun, and a thin rim
+   lifts every figure off the scenery behind it. */
+let STAGE_LIGHT = null;
+const LIGHTS = {
+  jungle: { id: 'jungle', dark: '#12405a', lit: '#fff0b8', a: 0.14, b: 0.13, rim: '#fff3c4', dir: 1 },
+  rail: { id: 'rail', dark: '#3a5a92', lit: '#eef6ff', a: 0.2, b: 0.12, rim: '#ffffff', dir: -1 },
+  refinery: { id: 'refinery', dark: '#4a1a58', lit: '#ffb070', a: 0.24, b: 0.2, rim: '#ffb468', dir: -1 },
+  citadel: { id: 'citadel', dark: '#141a4a', lit: '#a8c0ff', a: 0.2, b: 0.16, rim: '#9db8ff', dir: -1 }
+};
+const LITS = new Map();
+function litPal(d, S) {
+  let m = LITS.get(d);
+  if (!m) { m = {}; LITS.set(d, m); }
+  if (m[S.id]) return m[S.id];
+  const o = {};
+  for (const key in d) {
+    const c = d[key];
+    if (key === 'ink' || typeof c !== 'string' || c[0] !== '#' || c.length !== 7) { o[key] = c; continue; }
+    o[key] = /S$|2$/.test(key) ? mixHex(c, S.dark, S.a) : mixHex(c, S.lit, S.b);
+  }
+  m[S.id] = o;
+  return o;
+}
+
 /* ---- cel-shaded primitives ----------------------------------------------------------- */
 /** segs: [ax, ay, bx, by, ra, rb, shadowColour, litColour]. All outlines first so joints merge. */
 function limbs(g, segs, d) {
@@ -499,6 +523,7 @@ function renderFighter(g, kind, pose, x, y, face, anim, frame, tint) {
   const def = CHARS[kind], k = def.k;
   let d = dpal(def.pal);
   if (tint) d = tintPal(d, tint);
+  else if (STAGE_LIGHT) d = litPal(d, STAGE_LIGHT);
   const P = solvePose(pose, k);
   P.coatSwing = pose.coatSwing || 0;
   LX = -0.24 * face; LY = -0.26;
@@ -554,6 +579,7 @@ function drawSprite(g, kind, anim, frame, facing, x, y, flash, alpha) {
   const layered = (flash || net < 0.97) && !SPRITE_DIRECT && QUALITY.level < 2 && cv && cv.id === 'screen' && g.getTransform;
   if (!layered) {
     g.globalAlpha = net;
+    if (STAGE_LIGHT && !SPRITE_DIRECT && QUALITY.level === 0 && settings.fx) { g.globalAlpha = net * 0.8; renderFighter(g, kind, pose, x + STAGE_LIGHT.dir * 0.5, y - 0.45, facing, anim, frame, STAGE_LIGHT.rim); g.globalAlpha = net; }
     renderFighter(g, kind, pose, x, y, facing, anim, frame, null);
     if (flash) { g.globalAlpha = net * 0.22; renderFighter(g, kind, pose, x, y, facing, anim, frame, flash === true ? '#ffffff' : flash); }
     g.globalAlpha = ga;

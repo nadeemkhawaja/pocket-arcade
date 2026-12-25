@@ -78,7 +78,7 @@ function bigTitle(g, s, x, y, scale, o) {
 
 function statBar(g, x, y, label, v, on) {
   T(g, label, x, y, on ? C.ink : C.dim, { scale: 0.74, weight: 700 });
-  for (let k = 0; k < 8; k++) slab(g, x + 30 + k * 7.4, y + 1.2, 5.6, 4.6, k < v ? (on ? (k > 5 ? C.red : C.gold) : '#8a7a5a') : 'rgba(255,255,255,0.1)', 1.2);
+  for (let k = 0; k < 8; k++) slab(g, x + 23 + k * 4, y + 1.2, 3.2, 4.6, k < v ? (on ? (k > 5 ? C.red : C.gold) : '#8a7a5a') : 'rgba(255,255,255,0.1)', 1.2);
 }
 
 function drawOptions(g) {
@@ -124,7 +124,7 @@ function drawMedals(g) {
   const tall = isTall();
   bigTitle(g, 'MEDALS  ' + medalCount() + ' / ' + MEDALS.length, W / 2, tall ? -62 : 10, tall ? 1.5 : 1.9);
   MEDALS.forEach((m, i) => {
-    const col = tall ? 0 : i % 2, rowI = tall ? i : Math.floor(i / 2), x = tall ? W / 2 - 87 : 16 + col * 178, y = tall ? -44 + rowI * 24.6 : 36 + rowI * 25.5, got = !!PROG.ach[m.id];
+    const col = tall ? 0 : i % 2, rowI = tall ? i : Math.floor(i / 2), x = tall ? W / 2 - 87 : 16 + col * 178, y = tall ? -44 + rowI * 21 : 32 + rowI * 24, got = !!PROG.ach[m.id];
     panel(g, x, y, 174, 22, { border: got ? 'rgba(255,210,122,0.9)' : 'rgba(110,104,140,0.5)', fill: got ? 'rgba(40,24,20,0.9)' : 'rgba(10,6,22,0.8)' });
     if (got) drawGlow(g, x + 13, y + 11, 13, '#ffd27a', 0.6);
     disc(g, x + 13, y + 11, 6.6, got ? '#e89a10' : '#3a3648'); disc(g, x + 13, y + 11, 5, got ? '#ffd24a' : '#4a4660');
@@ -228,17 +228,17 @@ function drawSelect(g) {
   const two = game.players > 1;
   bigTitle(g, two ? 'CHOOSE YOUR FIGHTERS' : 'CHOOSE YOUR FIGHTER', W / 2, 4, 1.7);
   HERO_ORDER.forEach((id, i) => {
-    const H0 = HEROES[id], x0 = W / 2 - 122 + i * 126, y0 = 28, w = 118, hgt = 110;
+    const H0 = HEROES[id], x0 = W / 2 - 183 + i * 124, y0 = 28, w = 118, hgt = 110;
     const p1 = settings.p1 === id, p2 = two && settings.p2 === id, on = p1 || p2;
     panel(g, x0, y0, w, hgt, { border: p1 ? '#ff4a3a' : p2 ? '#5af0ff' : 'rgba(120,110,150,0.5)', lw: on ? 1.2 : 0.6, fill: on ? 'rgba(30,12,30,0.92)' : 'rgba(10,6,22,0.8)' });
-    if (on) { g.save(); g.translate(x0 + 34, y0 + 84); g.scale(1, 0.3); drawGlow(g, 0, 0, 40, p1 ? '#ff4a3a' : '#5af0ff', 0.6); g.restore(); }
-    g.save(); g.translate(x0 + 34, y0 + 84); g.scale(0.9, 0.9);
+    if (on) { g.save(); g.translate(x0 + 30, y0 + 100); g.scale(1, 0.3); drawGlow(g, 0, 0, 40, p1 ? '#ff4a3a' : '#5af0ff', 0.6); g.restore(); }
+    g.save(); g.translate(x0 + 30, y0 + 100); g.scale(0.92, 0.92);
     drawSprite(g, H0.kind, 'idle', game.t * 3.5, 1, 0, 0, null, on ? 1 : 0.55);
     g.restore();
     T(g, H0.name, x0 + 8, y0 + 4, '#ffffff', { scale: 1.5, display: true });
     if (p1) T(g, 'P1', x0 + w - 8, y0 + 5, C.red, { align: 'right', weight: 700, scale: 1.2 });
     if (p2) T(g, 'P2', x0 + w - (p1 ? 24 : 8), y0 + 5, C.cyan, { align: 'right', weight: 700, scale: 1.2 });
-    ['POWER', 'SPEED', 'JUMP'].forEach((lb, k) => statBar(g, x0 + 58, y0 + 30 + k * 9, lb, H0.stats[k] + 2, on));
+    ['POWER', 'SPEED', 'JUMP'].forEach((lb, k) => { statBar(g, x0 + 59, y0 + 32 + k * 9, lb, H0.stats[k] + 2, on); });
     wrapText(H0.blurb, 56, 0.74).forEach((ln, k) => T(g, ln, x0 + 86, y0 + 62 + k * 7.5, C.cyan, { align: 'center', scale: 0.74, weight: 700 }));
     hitArea(x0, y0, x0 + w, y0 + hgt / 2, { p: 'p1', hero: id });
     if (two) hitArea(x0, y0 + hgt / 2, x0 + w, y0 + hgt, { p: 'p2', hero: id });
@@ -274,17 +274,17 @@ function drawHowTo(g) {
     row(0, 'MOVE', 'ARROWS (P1) OR WASD (P2). UP AND DOWN WALK INTO THE STREET.');
     row(1, 'PUNCH', 'Z (P1) OR F (P2). TWO JABS, THEN A HOOK THAT DOUBLES THEM OVER.', C.red);
     row(2, 'KICK', 'X (P1) OR G (P2). A SIDE KICK; KICK AGAIN FOR A ROUNDHOUSE.', C.gold);
-    row(3, 'JUMP', 'C OR SPACE (P1), H (P2). KICK IN THE AIR FOR A FLYING KICK.', C.cyan);
-    row(4, 'SPIN KICK', 'V (P1) OR T (P2). A JUMPING SPIN KICK THAT HITS BOTH SIDES. NEEDS A MOMENT TO RECHARGE.', C.green);
+    row(3, 'JUMP AND RUN', 'C OR SPACE (P1), H (P2). TAP A DIRECTION TWICE TO RUN; ATTACK TO TACKLE.', C.cyan);
+    row(4, 'SPIN KICK', 'V (P1) OR T (P2). HITS BOTH SIDES. WITH A FULL FURY BAR IT FLOORS THE WHOLE GANG.', C.green);
   } else if (pg === 1) {
-    row(0, 'HEAD GRAB', 'PUNCH AN ENEMY WHO IS DOUBLED OVER TO GRAB HIS HEAD. TWO KNEES, THEN PUNCH AGAIN (OR KICK) TO THROW HIM OVER YOUR HEAD.', C.gold);
+    row(0, 'HEAD GRAB', 'PUNCH A DOUBLED OVER ENEMY. THEN PUNCH: KNEES. KICK: THROW OVERHEAD. JUMP: THROW AHEAD.', C.gold);
     row(1, 'BACK ELBOW', 'ATTACK TOWARD YOUR BACK WITHOUT TURNING. YOUR HARDEST HIT.', C.red);
     row(2, 'ARM PINS', 'A PUNK CAN GRAB YOU FROM BEHIND WHILE HIS FRIEND HITS YOU. MASH ANY BUTTON TO BREAK FREE.', C.cyan);
     row(3, 'WEAPONS AND DRUMS', 'KNOCK A WEAPON LOOSE AND PUNCH TO TAKE IT. LIFT OIL DRUMS AND THROW THEM.', '#ffffff');
     row(4, 'PITS', 'WATCH YOUR STEP. THROW THE GANG IN, BUT DO NOT FALL IN YOURSELF.', C.green);
   } else {
     row(0, 'FOUR DISTRICTS', 'NEON MARKET, FREIGHT YARD, STEEL FOUNDRY, VIPER TOWER.', C.gold);
-    row(1, 'THE BOSSES', 'TANK, RATCHET, FORGE AND THE WARDEN. EACH FIGHTS DIFFERENTLY.', C.red);
+    row(1, 'THE BOSSES', 'EACH HAS A SIGNATURE ATTACK. GET OFF THE MARKS, THEN HIT HIM WHILE HE IS WINDED.', C.red);
     row(2, 'TWO PLAYERS', 'PLAYER TWO CAN JOIN AT ANY TIME: PRESS Q, OR START ON A SECOND PAD.', C.cyan);
     row(3, 'LIVES AND CONTINUES', 'THREE LIVES EACH. WHEN THEY RUN OUT, PRESS PUNCH TO CONTINUE.', '#ffffff');
     row(4, 'SCORE', 'COMBOS, THROWS AND KNOCKOUTS SCORE. LEFTOVER HEALTH IS A BONUS.', C.green);

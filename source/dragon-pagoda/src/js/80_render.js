@@ -3,14 +3,16 @@
    in world units under one transform (crisp at any resolution).
    ========================================================================== */
 
-const view = { scale: 2, ox: 0, oy: 0, zoom: 1, dy: 0, pan: 0 };
+const view = { scale: 2, ox: 0, oy: 0, zoom: 1, dy: 0, pan: 0, py: 0, port: false, top: 0, full: 216, st: 0, sb: 0 };
 
 const C = {
   ink: '#ffffff', dim: '#a89aa8', red: '#e8392a', gold: '#ffd27a', cyan: '#9fe8ff', green: '#5ee08a', jade: '#5ef0c0', shadow: 'rgba(0,0,0,0.7)',
   lacquer: '#1a0a10', gold2: '#d9a43a', goldLo: '#7a4c10'
 };
 
-function hitArea(x0, y0, x1, y1, data) { game.hits.push(Object.assign({ x0, y0, x1, y1 }, data)); }
+function hitArea(x0, y0, x1, y1, data) {
+  if (UI) { x0 = x0 * UI.s + UI.ox; x1 = x1 * UI.s + UI.ox; y0 = y0 * UI.s + UI.oy; y1 = y1 * UI.s + UI.oy; }
+  game.hits.push(Object.assign({ x0, y0, x1, y1 }, data)); }
 function T(g, s, x, y, col, o) { return drawText(g, s, x, y, col || C.ink, Object.assign({ shadow: C.shadow }, o || {})); }
 function blink(rate) { return Math.floor(game.t * (rate || 2)) % 2 === 0; }
 function pad7(n) { return String(Math.max(0, Math.floor(n))).padStart(7, '0'); }
@@ -33,6 +35,7 @@ function menuBar(g, x, y, w, h, on) {
 }
 function bigTitle(g, s, x, y, scale, opts) {
   const o = opts || {};
+  if (o.max) { MEASURE.font = '900 ' + 8.4 * scale + 'px ' + FONT_DISPLAY; const w = MEASURE.measureText(s).width; if (w > o.max) scale *= o.max / w; }
   g.font = (o.weight || 900) + ' ' + 8.4 * scale + 'px ' + FONT_DISPLAY;
   g.textBaseline = 'top'; g.textAlign = o.align || 'center';
   g.lineJoin = 'round';
@@ -142,7 +145,7 @@ function drawWorldInner(g) {
   if (!DBG.noLights) { drawLanterns(g, L, cx); drawLights(g, L, cx); }
   drawDoor(g, F, cx);
   if (F.reflect) drawReflections(g, cx);
-  for (const z of game.haz) if (z.k === 'vent') drawHaz(g, z, cx);
+  for (const z of game.haz) if (z.k === 'vent' || z.k === 'jar') drawHaz(g, z, cx);
   drawMaster(g, F, cx);
   const h = game.hero, b = game.boss;
   for (const e of game.foes) if (foeAlive(e) && e.kind !== 'snake') drawShadow(g, e.x, e.y, e.kind === 'monkey' ? 6 : 9, cx);
@@ -153,7 +156,7 @@ function drawWorldInner(g) {
   if (!DBG.noFoes) for (const e of game.foes) if (e.st !== 'dead') drawFoe(g, e, cx);
   if (b) b.draw(g, cx);
   if (h && !game.hideHero) drawHero(g, h, cx);
-  for (const z of game.haz) if (z.k !== 'vent') drawHaz(g, z, cx);
+  for (const z of game.haz) if (z.k !== 'vent' && z.k !== 'jar') drawHaz(g, z, cx);
   for (const s of game.shots) drawShot(g, s, cx);
   drawFx(g, cx);
   if (!game.arena) {
@@ -205,6 +208,12 @@ function drawWeather(g) {
 /* ---- HUD --------------------------------------------------------------------------- */
 function hpColor(f) { return f > 0.5 ? ['#7af0a0', '#2aa860'] : f > 0.25 ? ['#ffe08a', '#d89a20'] : ['#ff8a7a', '#c02a20']; }
 
+/** How close the guardian is to losing its balance. */
+function balanceBar(g, b, x, y, w, h) {
+  const st = b.st === 'stun', p = st ? 1 - clamp(b.t / STAGGER_TIME, 0, 1) : clamp((b.pos || 0) / 100, 0, 1);
+  rrect(g, x, y, w, h, h / 2, 'rgba(0,0,0,0.7)');
+  if (p > 0.02) rrect(g, x, y, w * p, h, h / 2, st ? (blink(8) ? '#ffffff' : '#ffe27a') : p > 0.7 ? '#ffe27a' : '#d9a43a');
+}
 function drawHUDInner(g) {
   g.fillStyle = lgrad(g, 0, 0, 0, HUD_H + 2, [[0, '#14070d'], [0.8, 'rgba(20,7,13,0.95)'], [1, 'rgba(20,7,13,0.5)']]);
   g.fillRect(0, 0, W, HUD_H + 2);
@@ -271,6 +280,7 @@ function drawHUDInner(g) {
     rrect(g, bx, 21.5, bw, 5.5, 2, '#08040a');
     if (p > 0) { roundRectPath(g, bx + 0.8, 22.2, (bw - 1.6) * p, 4, 1.6); g.fillStyle = lgrad(g, 0, 22, 0, 26, [[0, '#ff8a6a'], [1, p < 0.3 ? '#a01010' : '#c02a20']]); g.fill(); }
     rect(g, bx + bw / 2, 21.5, 0.5, 5.5, 'rgba(255,220,160,0.6)');
+    balanceBar(g, b, bx, 27.6, bw, 1.6);
   } else if (game.state === 'play' || game.state === 'pause') {
     T(g, 'GUARDIAN', W - 3, 13.5, '#6a5460', { align: 'right', scale: 0.7 });
     T(g, BOSS_DEFS[game.F.boss].name, W - 3, 20.5, '#8a7480', { align: 'right', scale: 0.8, weight: 700 });
@@ -293,7 +303,8 @@ function drawGong(g, x, y, r, t) {
   if (t < 1.3) { g.globalAlpha = 0.6 * (1 - t / 1.3); ring(g, x, y, r + 2 + t * 30, 0.8, '#ffe8a0'); ring(g, x, y, r + t * 16, 0.6, '#ffe8a0'); g.globalAlpha = 1; }
 }
 
-function drawBanners(g) {
+function drawBanners(g) { uiCrop(g, () => drawBannersInner(g)); }
+function drawBannersInner(g) {
   const S = game.bossSeq;
   if (game.state === 'play' && S && S.st === 'gong' && S.t > 0.15) {
     const p = Math.min(1, (S.t - 0.15) / 0.3), y = 74;
@@ -301,7 +312,7 @@ function drawBanners(g) {
     g.fillRect(0, y, W, 46);
     g.fillStyle = lgrad(g, 0, 0, W, 0, [[0, 'rgba(255,224,138,0)'], [0.5, '#ffe08a'], [1, 'rgba(255,224,138,0)']]);
     g.fillRect(W / 2 - (W / 2) * p, y, W * p, 1); g.fillRect(W / 2 - (W / 2) * p, y + 45, W * p, 1);
-    drawGong(g, 44, y + 24, 14, S.t);
+    drawGong(g, view.port ? 100 : 44, y + 24, view.port ? 11 : 14, S.t);
     const D = BOSS_DEFS[game.F.boss];
     g.save(); g.globalAlpha = p;
     bigTitle(g, D.name, W / 2 + 18 - (1 - p) * 60, y + 7, 2.1);
@@ -447,9 +458,9 @@ function drawSelect(g) {
   drawTitleBackdrop(g, 0.78);
   bigTitle(g, 'CHOOSE YOUR FIGHTER', W / 2, 6, 1.7);
   FIGHTERS.forEach((f, i) => {
-    const sel = settings.fighter === f, x0 = 46 + i * 152, y0 = 24, w = 140, hgt = 80;
+    const sel = settings.fighter === f, x0 = 18 + i * 118, y0 = 24, w = 112, hgt = 80;
     panel(g, x0, y0, w, hgt, sel ? { border: game.menu === 0 && blink(3) ? '#ffe08a' : undefined, lw: 1.1 } : { border: '#4a3040' });
-    if (sel) { drawGlow(g, x0 + 50, y0 + 64, 50, '#ff6a3a', 0.35); }
+    if (sel) { drawGlow(g, x0 + 42, y0 + 64, 50, '#ff6a3a', 0.35); }
     const S = HERO_STATS[f];
     const ph = (game.t * 1.1) % 2;
     const anim = sel ? (ph < 1 ? 'punch' : 'kick') : 'idle';
@@ -457,19 +468,19 @@ function drawSelect(g) {
     g.save(); g.beginPath(); g.rect(x0 + 1, y0 + 1, w - 2, hgt - 2); g.clip();
     rect(g, x0 + 1, y0 + 68, w - 2, 11, 'rgba(0,0,0,0.25)');
     g.globalAlpha = sel ? 1 : 0.55;
-    g.translate(x0 + 50, y0 + 75); g.scale(1.62, 1.62);
+    g.translate(x0 + 42, y0 + 75); g.scale(1.55, 1.55);
     g.globalAlpha = 0.5; g.drawImage(shadowSprite(), -14, -2.4, 28, 5); g.globalAlpha = sel ? 1 : 0.55;
     drawSprite(g, f, anim, fr, 1, 0, 0);
     g.restore(); g.globalAlpha = 1;
     bigTitle(g, S.name, x0 + w - 6, y0 + 5, 1.6, { align: 'right', fill: sel ? undefined : '#8a7a80', stroke: sel ? undefined : '#2a1a20' });
     T(g, S.blurb[0], x0 + w / 2, y0 + hgt + 3, sel ? C.gold : '#7a6a70', { align: 'center', weight: 700 });
-    T(g, S.blurb[1], x0 + w / 2, y0 + hgt + 12, sel ? C.cyan : '#6a6a7a', { align: 'center' });
+    T(g, S.blurb[1], x0 + w / 2, y0 + hgt + 12, sel ? C.cyan : '#6a6a7a', { align: 'center', max: w });
     hitArea(x0, y0, x0 + w, y0 + hgt + 20, { fighter: f });
   });
   if (game.menu === 0 && !input.usingTouch) {
     const nx = Math.sin(game.t * 6) * 1.5;
-    T(g, '<', 38 - nx, 58, C.gold, { align: 'center', weight: 700, scale: 1.8 });
-    T(g, '>', W - 38 + nx, 58, C.gold, { align: 'center', weight: 700, scale: 1.8 });
+    T(g, '<', 9 - nx, 58, C.gold, { align: 'center', weight: 700, scale: 1.8 });
+    T(g, '>', W - 9 + nx, 58, C.gold, { align: 'center', weight: 700, scale: 1.8 });
   }
   const y = 141;
   T(g, 'LEVEL', 22, y, game.menu === 1 ? C.ink : C.dim, { weight: 700 });
@@ -563,7 +574,8 @@ function drawHowTo(g) {
     L('HITS FILL YOUR CHI. WHEN IT IS FULL, PRESS CHI FOR THE', 24, 108, C.gold);
     L('DRAGON WAVE: IT CLEARS THE HALL AND WOUNDS GUARDIANS.', 24, 120, C.gold);
     L('QUICK KNOCKOUTS BUILD A CHAIN BONUS.', 24, 136);
-    L('GUARDIANS BLOCK WHILE THEY WAIT: STRIKE AFTER THEIR ATTACKS.', 24, 150);
+    L('KEEP HITTING A GUARDIAN, EVEN ITS GUARD, TO STAGGER IT.', 24, 150, C.gold);
+    L('SMASH JARS FOR TREASURE, OR KICK THEM TO BOWL FOES OVER.', 24, 164);
   } else {
     L('SURVIVAL', 24, 33, C.cyan, { weight: 700, scale: 1.1 });
     L('THUGS GRAB AND SQUEEZE: MASH LEFT AND RIGHT TO BREAK FREE.', 24, 50);
@@ -714,7 +726,7 @@ function drawEntry(g) {
   T(g, input.usingTouch ? 'TAP THE ARROWS, THEN OK' : 'TYPE, OR UP/DOWN THEN PUNCH', W / 2, 164, '#9a8aa0', { align: 'center' });
 }
 
-function drawEnding(g) {
+function drawEndingArt(g) {
   g.fillStyle = lgrad(g, 0, 0, 0, H, [[0, '#2a2a6a'], [0.4, '#8a4a8a'], [0.7, '#f08a6a'], [1, '#ffe0a0']]); g.fillRect(0, 0, W, H);
   const sunY = 150 - Math.min(44, game.stateT * 3);
   drawGlow(g, 300, sunY, 80, '#fff0c0', 0.8);
@@ -733,6 +745,9 @@ function drawEnding(g) {
     const y = ((i * 41 + game.t * (9 + (i % 3) * 4)) % (H + 10)) - 5;
     g.save(); g.translate(x, y); g.rotate(game.t * 2 + i); ellipse(g, 0, 0, 1.5, 0.7, 0, i % 2 ? '#ffd0dc' : '#ff9ab8'); g.restore();
   }
+}
+function drawEnding(g) {
+  drawEndingArt(g);
   g.fillStyle = 'rgba(20,8,24,0.35)'; g.fillRect(0, 0, W, 140);
   const y0 = H + 10 - game.endScroll;
   const vis = (y) => y > 8 && y < 136;
@@ -750,7 +765,7 @@ function drawEnding(g) {
 /* ---- frame ------------------------------------------------------------------------------ */
 /** Rebuild cached paintings when the screen scale changes enough to matter. */
 function ensureArtScale() {
-  const want = clamp(view.scale * view.zoom, 1, 4);
+  const want = clamp(view.scale * view.zoom, 1, QUALITY.level ? 3 : 4.4);
   if (Math.abs(want - RS) <= RS * 0.12) return;
   RS = Math.round(want * 100) / 100;
   for (const k in ART_CACHE) delete ART_CACHE[k];
@@ -768,10 +783,11 @@ function renderFrame() {
   g.imageSmoothingEnabled = true;
   if ('imageSmoothingQuality' in g) g.imageSmoothingQuality = 'low';
   g.save();
-  g.beginPath(); g.rect(0, 0, W, H * view.zoom); g.clip();
+  g.beginPath(); if (view.port) g.rect(0, -view.top, W, view.full); else g.rect(0, 0, W, H * view.zoom); g.clip();
   // menus sit centred in a zoomed (upright phone) picture; the world and HUD undo this shift themselves
   g.translate(0, view.dy);
-  switch (game.state) {
+  if (view.port && PORT[game.state]) uiPort(g);
+  else switch (game.state) {
     case 'boot': drawBoot(g); break;
     case 'title': drawTitle(g); break;
     case 'select': drawSelect(g); break;
@@ -791,30 +807,37 @@ function renderFrame() {
     default: break;
   }
   if (game.fadeT > 0) { g.globalAlpha = Math.min(1, game.fadeT / 0.22); rect(g, 0, -H, W, H * 3, '#000000'); g.globalAlpha = 1; }
+  uiCrop(g, () => drawToasts(g));
+  g.restore();
+  apply3D(cv);
+}
+function drawToasts(g) {
   drawMedalToast(g);
   if (game.toast) {
     game.toast.t += 1 / 60;
     if (game.toast.t > 1.6) game.toast = null;
     else { const w = textWidth(game.toast.s) + 14; rrect(g, W / 2 - w / 2, H - 22, w, 13, 6.5, 'rgba(14,6,12,0.88)'); T(g, game.toast.s, W / 2, H - 19.6, C.gold, { align: 'center', weight: 700 }); }
   }
-  g.restore();
-  apply3D(cv);
 }
 
 /** The world: zoomed and panned on upright phones, and pushed in briefly on big hits. */
 function drawWorld(g) {
   const p = settings.shake && game.state === 'play' ? game.punch || 0 : 0;
   const z = view.zoom * (1 + p);
-  if (z <= 1.001) { view.pan = 0; drawWorldInner(g); return; }
+  if (z <= 1.001) { view.pan = 0; view.py = 0; drawWorldInner(g); return; }
   const h = game.hero, wv = W / z, hv = H / (1 + p);
   let want = (W - wv) / 2, py = 0;
   if (h) {
     const hx = h.x - game.camX;
     want = view.zoom > 1.001 ? hx - wv * (h.face >= 0 ? 0.42 : 0.58) : hx - wv / 2;
     py = clamp(h.y - 24 - hv * 0.62, 0, H - hv);
+    // keep the guardian in the upright picture along with the fighter
+    const b = game.boss;
+    if (view.port && b && !b.dead && game.bossSeq) want = clamp((hx + b.x - game.camX) / 2 - wv / 2, hx - wv + 30, hx - 30);
   }
   want = clamp(want, 0, W - wv);
   view.pan = view.zoom <= 1.001 || Math.abs(want - view.pan) > wv ? want : view.pan + (want - view.pan) * 0.07;
+  view.py = py;
   g.save();
   g.translate(0, -view.dy); g.scale(z, z); g.translate(-view.pan, -py);
   g.beginPath(); g.rect(view.pan, py, wv, hv); g.clip();
@@ -823,6 +846,7 @@ function drawWorld(g) {
 }
 function drawHUD(g) {
   g.save(); g.translate(0, -view.dy);
+  if (view.port) { drawHudPort(g); g.restore(); return; }
   drawHUDInner(g);
   drawStyle(g);
   g.restore();

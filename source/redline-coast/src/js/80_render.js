@@ -3,7 +3,7 @@
    standing on it, the player's car, effects and the HUD.
    ========================================================================== */
 
-const view = { scale: 2, ox: 0, oy: 0, zoom: 1, dy: 0 };
+const view = { scale: 2, ox: 0, oy: 0, zoom: 1, dy: 0, port: false, st: 0, sb: 0 };
 const C = { ink: '#ffffff', dim: '#9aa3bd', red: '#ff3d5a', gold: '#ffd27a', cyan: '#7fe9ff', green: '#7dffa0', pink: '#ff7ad0', shadow: 'rgba(0,0,0,0.7)' };
 let YS = 100;                      // how far below the horizon the car's wheels sit (larger on an upright phone)
 const RV = { zf: 1, hy: 98, ih: H, carY: 200, hyS: 98 };   // this frame's race view: zoom, horizon, inner height, and where the car and horizon land on screen
@@ -13,6 +13,7 @@ const MT = { s: 1 };
 const MENU_TALL = { title: 1.55, garage: 2.05, options: 1.45, howto: 1.5, scores: 1.38, medals: 1.9, intro: 1.5, pause: 1.8, clear: 1.6, continue: 1.7, gameover: 1.6, ending: 1.4, entry: 1.7 };
 function isTall() { return view.zoom > 1.6; }
 function hitArea(x0, y0, x1, y1, data) {
+  if (UI) { game.hits.push(Object.assign({ x0: x0 * UI.s + UI.ox, y0: y0 * UI.s + UI.oy, x1: x1 * UI.s + UI.ox, y1: y1 * UI.s + UI.oy }, data)); return; }
   const s = MT.s, cx = W / 2, cy = H / 2;
   game.hits.push(Object.assign({ x0: cx + (x0 - cx) * s, y0: cy + (y0 - cy) * s, x1: cx + (x1 - cx) * s, y1: cy + (y1 - cy) * s }, data));
 }
@@ -100,7 +101,7 @@ function drawRoad(g, hy, vh) {
   const gm = game, T2 = gm.T, th = T2.th, p = gm.p;
   const pos = gm.pos, base = segAt(T2, pos), bp = (pos % SEG) / SEG;
   const camY = roadY(T2, pos + PLAYER_Z) + CAM_H, camX = p.x * ROAD_W;
-  const depth = CAM_D * (1 - 0.1 * gm.fov - 0.08 * Math.min(1.2, p.speed / MAX_SPEED));
+  const depth = CAM_D * (1 - 0.1 * gm.fov - 0.13 * Math.min(1.2, p.speed / MAX_SPEED) ** 2);
   let x = 0, dx = -(base.curve * bp), maxy = vh, count = 0;
   // ground under everything, in the fog colour, so no gap can show at the horizon
   rect(g, 0, hy, W, vh - hy, th.fog);
@@ -118,7 +119,7 @@ function drawRoad(g, hy, vh) {
     P.clip = maxy;
     if (z1 <= depth || P.Y2 >= P.Y1 || P.Y2 >= maxy) continue;
     P.vis = true;
-    const yb = Math.min(P.Y1, vh), y1 = yb + 0.6, y2 = P.Y2, c = seg.c;
+    const yb = Math.min(P.Y1, vh), y1 = yb + 0.6, y2 = P.Y2, c = seg.c, gc = n < 100 ? c : 0;
     // distance haze is mixed into each colour, in 20 steps, so no seams show between segments
     const lv = Math.round(Math.min(1, th.fogK * Math.pow(n / DRAW_N, 2.2)) * 20);
     const F = (col) => (lv ? hazed(col, th.fog, lv) : col);
@@ -127,7 +128,7 @@ function drawRoad(g, hy, vh) {
     if (seg.tun) { gl = gr = TUN.floor; road = seg.i % 8 < 2 ? TUN.lit : TUN.road[c]; }
     else if (th.id === 'neon' && seg.i % 12 < 2) road = '#3a3452';
     // verges
-    g.fillStyle = F(gr[c]); g.fillRect(0, y2 - 0.3, W, yb - y2 + 0.3);
+    g.fillStyle = F(gr[gc]); g.fillRect(0, y2 - 0.3, W, yb - y2 + 0.3);
     if (th.left === 'sea' && !seg.tun) {
       quad(g, 0, yb, P.X1 - P.W1 * 1.5, yb, P.X2 - P.W2 * 1.5, y2 - 0.3, 0, y2 - 0.3, F(gl[c]));
       quad(g, P.X1 - P.W1 * 1.5, yb, P.X1 - P.W1, yb, P.X2 - P.W2, y2 - 0.3, P.X2 - P.W2 * 1.5, y2 - 0.3, F(c ? th.sand : th.sand2));
@@ -137,6 +138,16 @@ function drawRoad(g, hy, vh) {
     const r1 = P.W1 / 9, r2 = P.W2 / 9, l1 = P.W1 / 70, l2 = P.W2 / 70;
     quad(g, P.X1 - P.W1 - r1, y1, P.X1 + P.W1 + r1, y1, P.X2 + P.W2 + r2, y2, P.X2 - P.W2 - r2, y2, F(th.rumble[c]));
     quad(g, P.X1 - P.W1, y1, P.X1 + P.W1, y1, P.X2 + P.W2, y2, P.X2 - P.W2, y2, seg.tun ? road : F(road));
+    if (n < 70 && !seg.tun) {
+      // worn wheel tracks in each lane, darker gutters, and the odd patched repair
+      g.fillStyle = th.night ? 'rgba(0,0,0,0.16)' : 'rgba(20,14,30,0.075)'; g.beginPath();
+      const band = (a, b) => { g.moveTo(P.X1 + P.W1 * a, y1); g.lineTo(P.X1 + P.W1 * b, y1); g.lineTo(P.X2 + P.W2 * b, y2); g.lineTo(P.X2 + P.W2 * a, y2); g.closePath(); };
+      for (const lc of [-0.66, 0, 0.66]) { band(lc - 0.17, lc - 0.07); band(lc + 0.07, lc + 0.17); }
+      band(-0.99, -0.93); band(0.93, 0.99);
+      const q = (seg.i * 7919) % 997;
+      if (q < 40) band(((q % 5) - 2) * 0.36 - 0.12, ((q % 5) - 2) * 0.36 + 0.14);
+      g.fill();
+    }
     quad(g, P.X1 - P.W1 + l1, y1, P.X1 - P.W1 + l1 * 3, y1, P.X2 - P.W2 + l2 * 3, y2, P.X2 - P.W2 + l2, y2, F(th.lane));
     quad(g, P.X1 + P.W1 - l1 * 3, y1, P.X1 + P.W1 - l1, y1, P.X2 + P.W2 - l2, y2, P.X2 + P.W2 - l2 * 3, y2, F(th.lane));
     if (c) for (const lx of [-1 / 3, 1 / 3]) quad(g, P.X1 + P.W1 * lx - l1, y1, P.X1 + P.W1 * lx + l1, y1, P.X2 + P.W2 * lx + l2, y2, P.X2 + P.W2 * lx - l2, y2, F(th.lane));
@@ -183,6 +194,28 @@ function drawTunnel(g, P, seg, th, vh, mouth) {
   }
 }
 
+/** One segment of crash barrier: posts, a ribbed beam and reflectors, or a pale sea wall on the coast road. */
+const RAILS = {
+  coast: { beam: '#f6ecdc', low: '#d8c4ac', top: '#ffffff', post: '#c8b49c', dot: '#ff7a4a', solid: true },
+  mesa: { beam: '#c8c2ba', low: '#8e8780', top: '#f4efe8', post: '#6a5a4c', dot: '#ffb03a' },
+  pine: { beam: '#c4ccd8', low: '#8a94a6', top: '#ffffff', post: '#5a4a3a', dot: '#ff5a4a' },
+  neon: { beam: '#3a3054', low: '#241c38', top: '#ff4aa8', post: '#1a1428', dot: '#5af0ff', glow: true },
+  aurora: { beam: '#8a9ab4', low: '#56657e', top: '#eaf6ff', post: '#2a3446', dot: '#5af0c0', glow: true }
+};
+function drawRail(g, P, seg, th, n) {
+  const R = RAILS[th.id], q = seg.rail * 1.14;
+  const x1 = P.X1 + P.W1 * q, x2 = P.X2 + P.W2 * q, h1 = P.s1 * 330 * YS, h2 = P.s2 * 330 * YS;
+  if (h1 < 0.7 || (x1 < -40 && x2 < -40) || (x1 > W + 40 && x2 > W + 40)) return;
+  const lv = Math.round(Math.min(1, th.fogK * Math.pow(n / DRAW_N, 2.2)) * 20), F = (c) => (lv ? hazed(c, th.fog, lv) : c);
+  const band = (a, b, col) => quad(g, x1, P.Y1 - h1 * a, x2, P.Y2 - h2 * a, x2, P.Y2 - h2 * b, x1, P.Y1 - h1 * b, col);
+  if (R.solid) { band(0, 0.86, F(seg.c ? R.low : R.beam)); band(0.8, 1, F(R.top)); }
+  else {
+    if (seg.i % 3 === 0) { const w = Math.max(0.5, P.W1 * 0.018); rect(g, x1 - w / 2, P.Y1 - h1 * 0.95, w, h1 * 0.95, F(R.post)); }
+    band(0.42, 0.66, F(R.low)); band(0.66, 0.92, F(R.beam)); band(0.9, 1, F(R.top));
+  }
+  if (seg.i % 6 === 0 && h1 > 2.4) { const r = h1 * 0.09; disc(g, x1, P.Y1 - h1 * 0.68, r, R.dot); if (R.glow) drawGlow(g, x1, P.Y1 - h1 * 0.68, r * 5, R.dot, 0.7); }
+}
+
 /** One upright thing standing on the road: scaled, placed, and cut off where a hill hides it. */
 function drawBillboard(g, c, X, Y, w, clip, flip, alpha) {
   const h = w * (c.uh / c.uw), top = Y - h;
@@ -202,6 +235,7 @@ function drawRoadThings(g, count, hy, vh) {
     if (!seg) continue;
     const fade = n > DRAW_N - 30 ? (DRAW_N - n) / 30 : 1;
     if (seg.tun) drawTunnel(g, P, seg, th, vh, !T2.segs[seg.i - 1] || !T2.segs[seg.i - 1].tun);
+    if (seg.rail && P.vis) drawRail(g, P, seg, th, n);
     for (const s of seg.sprites) {
       if (s.gone) continue;
       const c = spriteCanvas(s.name), w = s.ww * P.s1 * half, X = P.X1 + P.s1 * s.off * ROAD_W * half;
@@ -218,6 +252,7 @@ function drawRoadThings(g, count, hy, vh) {
       const c = carArt(car.style, car.col, lean, th.night ? 'n' : '', car.cop ? '#16181e' : isRacer ? (isRival ? '#ffffff' : '#14161c') : null);
       const w = (CAR_STYLES[car.style].bw + 30) * 7.0 * sc * half;
       if (Y < P.clip + 2) { g.globalAlpha = 0.4 * fade; g.drawImage(shadowSprite(), X - w * 0.42, Y - w * 0.07, w * 0.84, w * 0.16); g.globalAlpha = 1; }
+      if (th.wet && settings.fx && Y < P.clip) { g.save(); g.translate(X, Y + w * 0.12); g.scale(1, 0.55); drawGlow(g, -w * 0.24, 0, w * 0.24, '#ff3040', 0.45 * fade); drawGlow(g, w * 0.24, 0, w * 0.24, '#ff3040', 0.45 * fade); g.restore(); }
       drawBillboard(g, c, X, Y + w * 0.02, w, P.clip, false, fade < 1 ? fade : undefined);
       if (car.cop && Y < P.clip) { const fl = Math.floor(gm.t * 8) % 2; rect(g, X - w * 0.2, Y - w * 0.5, w * 0.4, w * 0.045, '#22242c'); drawGlow(g, X - w * 0.12, Y - w * 0.5, w * 0.34, fl ? '#ff2a2a' : '#2a5aff', 0.95); drawGlow(g, X + w * 0.12, Y - w * 0.5, w * 0.34, fl ? '#2a5aff' : '#ff2a2a', 0.95); }
       if (isRival && n > 6 && Y < P.clip) {
@@ -235,7 +270,8 @@ function drawPlayer(g, hy) {
   const x = W / 2 + p.steer * 9 * Math.min(1, sp * 2), y = hy + YS + 1;
   const bounce = -air * 34 + (p.off ? Math.sin(gm.t * 50) * 1.4 * Math.min(1, sp * 3) : Math.sin(gm.t * 34) * 0.35 * sp) + (p.bumpT > 0 ? -2 * p.bumpT : 0);
   const th = gm.T.th;
-  let lean = clamp(Math.round(p.lean * 2) / 2, -2, 2);
+  p.slideA = approach(p.slideA || 0, p.drift ? p.driftDir * (0.75 + 0.25 * Math.min(1, p.driftT * 2)) - p.steer * 0.12 : 0, 0.07);
+  let lean = clamp(Math.round((p.lean + p.slideA * 1.6) * 2) / 2, -3, 3);
   if (p.spin > 0) lean = clamp(Math.round(Math.sin(p.spin * 14) * 2), -2, 2);
   const c = carArt(p.car.style, p.car.col, lean, p.brake && sp > 0.02 ? 'b' : th.night ? 'n' : '', p.car.stripe);
   const w = c.uw * 0.9, h = c.uh * 0.9;
@@ -244,7 +280,7 @@ function drawPlayer(g, hy) {
   g.save();
   g.translate(x, y + bounce);
   if (air > 0) g.scale(1 + air * 0.12, 1 + air * 0.12);
-  if (p.drift) g.rotate(p.driftDir * 0.07); else if (p.spin > 0) g.rotate(Math.sin(p.spin * 14) * 0.2);
+  if (Math.abs(p.slideA) > 0.02) { g.rotate(p.slideA * 0.075); g.translate(-p.slideA * 7, 0); } else if (p.spin > 0) g.rotate(Math.sin(p.spin * 14) * 0.2);
   if (p.safe > 0 && p.crashT <= 0 && Math.floor(gm.t * 20) % 2) g.globalAlpha = 0.55;
   g.drawImage(c, -w / 2, -h + 14 * 0.9 + 2, w, h);
   g.globalAlpha = 1;
@@ -286,7 +322,7 @@ function puffSprite(col) {
 /** Streaks that sell the speed: nitro, drift boost and slipstream. */
 function drawSpeedLines(g, hy, vh) {
   const gm = game, p = gm.p, sp = p.speed / MAX_SPEED;
-  const k = p.nitroOn ? 1 : p.boostT > 0 ? 0.75 : p.slipOn ? 0.55 : sp > 0.8 ? Math.min(0.45, (sp - 0.8) * 2.2) : 0;
+  const k = p.nitroOn ? 1 : p.boostT > 0 ? 0.75 : p.slipOn ? 0.55 : sp > 0.65 ? Math.min(0.55, (sp - 0.65) * 1.6) : 0;
   if (k <= 0 || !settings.fx) return;
   const cx = W / 2, cy = hy + 6, col = p.nitroOn ? '#9ff0ff' : p.slipOn ? '#ffffff' : '#ffe9a0';
   g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
@@ -344,7 +380,7 @@ function drawRace(g) {
   let sx = 0, sy = 0;
   const rattle = sp > 0.97 ? (sp - 0.97) * 6 : 0;
   if (settings.shake && gm.state !== 'pause') { const k = Math.max(gm.shake > 0.3 ? gm.shake : 0, rattle); sx = rand(-1, 1) * k * 0.5; sy = rand(-1, 1) * k * 0.4; }
-  const roll = settings.shake ? -p.steer * 0.018 * Math.min(1, sp * 1.4) - (p.drift ? p.driftDir * 0.016 : 0) : 0;
+  const roll = settings.shake ? -p.steer * 0.02 * Math.min(1, sp * 1.4) - (p.slideA || 0) * 0.02 : 0;
   const z = 1 + (settings.shake ? gm.punch : 0) + Math.abs(roll) * 2.4;
   g.translate(W / 2 + sx, hy + YS + sy); g.rotate(roll); g.scale(z, z); g.translate(-W / 2, -(hy + YS));
   drawSky(g, th, hy, ih);
@@ -370,6 +406,9 @@ function drawHUD(g) {
   // on an upright phone the picture is narrow, so the read-outs are drawn larger
   const tall = view.zoom > 1.15, k = tall ? 1.32 : 1;
   const grp = (ax, dy) => { g.save(); g.translate(ax, dy || 0); g.scale(k, k); g.translate(-ax, 0); };
+  const low = gm.time <= 10 && !gm.finished, tc = gm.timeFlash > 0 ? C.green : low ? (blink(4) ? C.red : '#ffffff') : C.gold;
+  if (view.port) drawHudPort(g);
+  else {
   // score and stage
   grp(0);
   T(g, 'SCORE', 8, 4, C.dim, { scale: 0.8, weight: 700 });
@@ -382,7 +421,7 @@ function drawHUD(g) {
   g.restore();
   // the clock
   grp(W / 2);
-  const low = gm.time <= 10 && !gm.finished, tc = gm.timeFlash > 0 ? C.green : low ? (blink(4) ? C.red : '#ffffff') : C.gold;
+  
   T(g, 'TIME', W / 2, 3, C.dim, { align: 'center', scale: 0.8, weight: 700 });
   const ts = 2.6 + (gm.timeFlash > 0 ? 0.5 * gm.timeFlash : 0) + (low ? 0.25 * Math.abs(Math.sin(gm.t * 6)) : 0);
   T(g, String(Math.ceil(gm.time)).padStart(2, '0'), W / 2, 8, tc, { align: 'center', scale: ts, display: true, stroke: 'rgba(0,0,0,0.6)', strokeW: 2 });
@@ -418,15 +457,23 @@ function drawHUD(g) {
     T(g, 'CHAIN X' + mult(), cx, cy, C.gold, { scale: 1.1 + Math.min(0.5, gm.chain * 0.05), weight: 700 });
     rrect(g, cx, cy + 11, 40, 1.6, 0.8, 'rgba(0,0,0,0.5)'); rrect(g, cx, cy + 11, 40 * clamp(gm.chainT / 5, 0, 1), 1.6, 0.8, C.gold);
   }
+  }
   // drift meter over the car
   const hy = RV.hyS, carTop = RV.carY - 60 * RV.zf;
-  if (p.drift && p.driftT > 0.25) T(g, 'DRIFT ' + p.driftT.toFixed(1), W / 2, carTop, p.driftT > 0.7 ? C.cyan : '#ffffff', { align: 'center', scale: 1.1, weight: 700 });
-  if (p.slipOn) T(g, 'SLIPSTREAM', W / 2, carTop, '#ffffff', { align: 'center', scale: 0.9, weight: 700 });
+  const big = view.port ? 1.75 : 1;
+  if (p.drift) {
+    const tr = DRIFT_TIERS[p.tier], nx = DRIFT_TIERS[Math.min(3, p.tier + 1)], lo = tr ? tr.heat : 0, f = p.tier === 3 ? 1 : clamp((p.heat - lo) / (nx.heat - lo), 0, 1);
+    const w = 58 * big, x = W / 2 - w / 2, y = carTop - 3 * big, col = p.tier === 3 ? (blink(8) ? '#ffffff' : tr.col) : nx.col;
+    rrect(g, x - 1.5, y - 1.5, w + 3, 5 * big + 3, 3 * big, 'rgba(6,4,14,0.75)');
+    if (tr) rrect(g, x, y, w, 5 * big, 2.4 * big, tr.col);
+    if (f > 0.05) rrect(g, x, y, w * f, 5 * big, 2.4 * big, col);
+    T(g, tr ? ['', 'DRIFT', 'SUPER', 'ULTRA'][p.tier] : 'DRIFT', W / 2, y - 10.5 * big, tr ? tr.col : '#ffffff', { align: 'center', scale: 1.05 * big, weight: 700 });
+  } else if (p.slipOn) T(g, 'SLIPSTREAM', W / 2, carTop, '#ffffff', { align: 'center', scale: 0.9 * big, weight: 700 });
   // floating call-outs
   gm.pops.forEach((q, i) => {
     const a = q.t < 0.12 ? q.t / 0.12 : q.t > 1.1 ? Math.max(0, 1 - (q.t - 1.1) / 0.4) : 1;
     g.globalAlpha = a;
-    T(g, q.s, W / 2, (gm.medalQ.length ? 72 : 50) + (tall ? 22 : 0) + (gm.pops.length - 1 - i) * 13 - Math.min(1, q.t * 4) * 4, q.col, { align: 'center', scale: 1.5 + (q.t < 0.12 ? (0.12 - q.t) * 4 : 0), display: true, stroke: 'rgba(0,0,0,0.7)', strokeW: 2.2 });
+    T(g, q.s, W / 2, view.port ? view.st + (gm.medalQ.length ? 196 : 146) + (gm.pops.length - 1 - i) * 24 - Math.min(1, q.t * 4) * 4 : (gm.medalQ.length ? 72 : 50) + (gm.pops.length - 1 - i) * 13 - Math.min(1, q.t * 4) * 4, q.col, { align: 'center', max: W - 24, scale: (view.port ? 2.6 : 1.5) + (q.t < 0.12 ? (0.12 - q.t) * 4 : 0), display: true, stroke: 'rgba(0,0,0,0.7)', strokeW: 2.2 });
     g.globalAlpha = 1;
   });
   // countdown
@@ -457,7 +504,7 @@ function drawHUD(g) {
     rrect(g, W / 2 - 40, y + 15, 80, 2, 1, 'rgba(0,0,0,0.6)'); rrect(g, W / 2 - 40, y + 15, 80 * clamp(gm.cop.t / 14, 0, 1), 2, 1, '#ffffff');
   }
   if (gm.timeUp && gm.state === 'play') T(g, 'TIME UP', W / 2, hy - 50, C.red, { align: 'center', scale: 4, display: true, stroke: 'rgba(0,0,0,0.75)', strokeW: 3 });
-  if (low && !gm.timeUp && gm.count <= 0 && blink(3)) T(g, 'HURRY!', W / 2, 44, C.red, { align: 'center', scale: 1.2, weight: 700 });
+  if (low && !gm.timeUp && gm.count <= 0 && blink(3) && !view.port) T(g, 'HURRY!', W / 2, 44, C.red, { align: 'center', scale: 1.2, weight: 700 });
 }
 
 /* ---- frame --------------------------------------------------------------------------- */
@@ -475,15 +522,16 @@ function renderFrame() {
   g.save();
   g.beginPath(); g.rect(0, 0, W, viewH()); g.clip();
   const race = gm.T && gm.p;
-  if (gm.state === 'boot') drawBoot(g);
+  if (gm.state === 'boot') { if (view.port) uiLayer(g, PK, 0, 0, () => PORT.boot(g)); else drawBoot(g); }
   else {
     if (race) drawRace(g); else rect(g, 0, 0, W, viewH(), '#0a0618');
     if (race && (gm.state === 'play' || gm.state === 'pause' || gm.state === 'clear' || gm.state === 'continue' || (gm.state === 'options' && gm.optFrom === 'pause'))) drawHUD(g);
     // menus are laid out for a 16:9 page and sit centred when the picture is taller
     g.translate(0, view.dy);
-    MT.s = isTall() ? Math.min(MENU_TALL[gm.state] || 1, (W - 8) / ({ garage: 180, howto: 250 }[gm.state] || 1)) : 1;
+    MT.s = isTall() && !view.port ? Math.min(MENU_TALL[gm.state] || 1, (W - 8) / ({ garage: 180, howto: 250 }[gm.state] || 1)) : 1;
     g.save(); g.translate(W / 2, H / 2); g.scale(MT.s, MT.s); g.translate(-W / 2, -H / 2);
-    switch (gm.state) {
+    if (view.port && PORT[gm.state]) uiLayer(g, PK, 0, -view.dy, () => PORT[gm.state](g));
+    else switch (gm.state) {
       case 'title': drawTitle(g); break;
       case 'garage': drawGarage(g); break;
       case 'scores': drawScores(g); break;
@@ -500,7 +548,7 @@ function renderFrame() {
       default: break;
     }
     g.restore(); MT.s = 1;
-    drawMedalToast(g);
+    if (view.port) uiLayer(g, PK, (W / 2) * (1 - PK), -view.dy + view.st + (gm.state === 'play' ? 142 : 6) - (gm.state === 'play' ? 46 - view.dy : 3) * PK, () => drawMedalToast(g)); else drawMedalToast(g);
   }
   if (gm.toast) {
     gm.toast.t += 1 / 60;

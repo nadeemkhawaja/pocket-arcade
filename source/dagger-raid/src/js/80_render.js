@@ -3,14 +3,17 @@
    units under one transform, so everything stays crisp at any resolution.
    ========================================================================== */
 
-const view = { scale: 2, ox: 0, oy: 0, zoom: 1, dy: 0, pan: 0 };
+const view = { scale: 2, ox: 0, oy: 0, zoom: 1, dy: 0, pan: 0, py: 0, port: false, top: 0, full: 216, st: 0, sb: 0 };
 
 const C = {
   ink: '#ffffff', dim: '#9aa6b8', red: '#e8392a', gold: '#ffd27a', cyan: '#9fe8ff', green: '#4ad16a', shadow: 'rgba(0,0,0,0.75)',
   steel: '#c9d6e6', line: '#3a4a6a'
 };
 
-function hitArea(x0, y0, x1, y1, data) { game.hits.push(Object.assign({ x0, y0, x1, y1 }, data)); }
+function hitArea(x0, y0, x1, y1, data) {
+  if (UI) { x0 = x0 * UI.s + UI.ox; x1 = x1 * UI.s + UI.ox; y0 = y0 * UI.s + UI.oy; y1 = y1 * UI.s + UI.oy; }
+  game.hits.push(Object.assign({ x0, y0, x1, y1 }, data));
+}
 function T(g, s, x, y, col, o) { return drawText(g, s, x, y, col || C.ink, Object.assign({ shadow: C.shadow }, o || {})); }
 function blink(rate) { return Math.floor(game.t * (rate || 2)) % 2 === 0; }
 function pad7(n) { return String(Math.max(0, Math.floor(n))).padStart(7, '0'); }
@@ -33,6 +36,7 @@ function menuBar(g, x, y, w, h, on) {
 /** Stencil headline with a steel gradient. */
 function bigTitle(g, s, x, y, scale, o) {
   o = o || {};
+  if (o.max) { MEASURE.font = '400 ' + 8.4 * scale + 'px ' + FONT_DISPLAY; const w = MEASURE.measureText(s).width; if (w > o.max) scale *= o.max / w; }
   g.font = '400 ' + 8.4 * scale + 'px ' + FONT_DISPLAY;
   g.textBaseline = 'top'; g.textAlign = o.align || 'center'; g.lineJoin = 'round';
   g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillText(s, x + 0.5 * scale, y + 0.7 * scale);
@@ -116,6 +120,7 @@ function drawWorldInner(g) {
   g.translate(sx, sy);
   if (!DBG.noBack) drawBackdrop(g, L, st, cx, 1);
   drawLevel(g, L, st, cx);
+  STAGE_LIGHT = LIGHTS[st.id];
   const h = game.hero, b = game.boss;
   for (const p of game.props) { drawProp(g, p, cx, false); drawProp(g, p, cx, true); }
   for (const e of game.foes) if (e.st !== 'dead' && e.st !== 'para' && e.kind !== 'dog' && !(e.T.ninja && foeGhost(e)) && onScreen(e.x, 20)) drawShadowV(g, cx, e.x, e.y, 9);
@@ -129,6 +134,7 @@ function drawWorldInner(g) {
   for (const it of game.items) drawItem(g, it, cx);
   if (h) drawHero(g, h, cx);
   for (const s of game.shots) drawShotV(g, s, cx);
+  STAGE_LIGHT = null;
   drawFxV(g, cx);
   drawLights(g, L, cx);
   if (!DBG.noFront) {
@@ -191,10 +197,13 @@ function drawHUDInner(g) {
       T(g, 'x' + Math.ceil(h.ammo), bx + 72, 5.2, h.ammo <= (h.wpn === 'flame' ? 12 : 1) && blink(4) ? C.red : C.ink, { align: 'right', scale: 0.9, weight: 700, raw: true });
     } else T(g, 'NO SPECIAL', bx + 54, 6.2, '#5a6884', { align: 'center', scale: 0.68 });
   }
+  drawBossBar(g);
+}
+function drawBossBar(g) {
   const b = game.boss;
   if (b && game.bossSeq && game.bossSeq.st !== 'warn' && !(b.dead && b.deathT > 1.2) && game.state !== 'clear') {
     const bw = 160, x0 = W / 2 - bw / 2, y0 = HUD_H + 5, f = clamp(b.hp / b.max, 0, 1);
-    T(g, b.name, W / 2, y0, C.gold, { align: 'center', scale: 0.9, display: true });
+    T(g, b.name, W / 2, y0 - 2.4, C.gold, { align: 'center', scale: 0.9, display: true });
     rrect(g, x0 - 0.8, y0 + 9.2, bw + 1.6, 5.6, 1.4, 'rgba(0,0,0,0.85)');
     b.lag = b.lag === undefined ? f : Math.max(f, b.lag - 0.006);
     if (b.lag > f) rrect(g, x0, y0 + 10, bw * b.lag, 4, 1, '#ffe9c0');
@@ -209,7 +218,7 @@ function drawToasts(g) {
   const q = game.toasts[0];
   if (!q) return;
   const k = q.t < 0.25 ? q.t / 0.25 : q.t > 2.3 ? Math.max(0, (2.6 - q.t) / 0.3) : 1;
-  const w = Math.max(96, textWidth(q.name, 0.92, { weight: 700 }) + 34), x = W - 5 - w, y = HUD_H + 23 - (1 - k) * 26;
+  const w = Math.max(96, textWidth(q.name, 0.92, { weight: 700 }) + 34), x = (view.port ? W / 2 + PW / 2 : W) - 5 - w, y = view.port && (game.state === 'clear' || MENU_STATES.has(game.state)) ? 170 + (1 - k) * 26 : HUD_H + 23 - (1 - k) * 26;
   g.globalAlpha = k;
   panel(g, x, y, w, 19, { border: '#ffd27a', r: 3 });
   drawGlow(g, x + 11, y + 9.5, 12, '#ffd27a', 0.7);
@@ -232,36 +241,43 @@ function drawMedalIcon(g, x, y, s, got) {
 /** Blinking arrows at the screen edge for enemies and enemy shots about to come into view. */
 function drawThreats(g) {
   if (game.state !== 'play' || game.demo || !game.hero || game.hero.dead) return;
-  const cx = game.camX;
+  const cx = seenL(), VW = seenR() - cx, z = Math.max(1, view.zoom), up = view.port ? 1.8 : 1;
   const marks = [];
   for (const e of game.foes) {
     if (e.st === 'dead' || e.st === 'para') continue;
     const sx = e.x - cx;
     if (sx < -2 && sx > -110) marks.push([-1, e.y - 14, -sx]);
-    else if (sx > W + 2 && sx < W + 110) marks.push([1, e.y - 14, sx - W]);
+    else if (sx > VW + 2 && sx < VW + 110) marks.push([1, e.y - 14, sx - VW]);
   }
+  const B = game.boss;
+  if (B && !B.dead && view.port) { const m = B.kind === 'ironclad' ? 0 : 14; if (B.x < cx - m) marks.push([-1, B.y - 20, 0]); else if (B.x > cx + VW + m) marks.push([1, B.y - 20, 0]); }
   for (const s of game.shots) {
     if (s.mine || s.gone) continue;
     const sx = s.x - cx;
     if (sx < 0 && sx > -90 && s.vx > 0) marks.push([-1, s.y, -sx]);
-    else if (sx > W && sx < W + 90 && s.vx < 0) marks.push([1, s.y, sx - W]);
+    else if (sx > VW && sx < VW + 90 && s.vx < 0) marks.push([1, s.y, sx - VW]);
   }
   if (!marks.length) return;
   const on = Math.floor(game.t * 8) % 2 === 0;
   for (const [side, wy, d] of marks) {
-    const y = clamp(Math.round(wy), HUD_H + 8, H - 10);
+    const y = clamp((wy - view.py) * z, 14, H * z - 10) - view.dy;
     const near = d < 45;
     if (!near && !on) continue;
     const col = near ? '#ff4a3a' : '#ffb04a';
     const x = side < 0 ? 3 : W - 4;
     // the tip sits on the screen edge and the arrow widens inward, so it points at the threat
-    for (let i = 0; i < 4; i++) rect(g, x - side * i, y - i, 1, i * 2 + 1, i === 0 ? '#ffffff' : col);
+    for (let i = 0; i < 4; i++) rect(g, x - side * i * up, y - i * up, up, (i * 2 + 1) * up, i === 0 ? '#ffffff' : col);
   }
 }
 
 /* ---- banners --------------------------------------------------------------------- */
 function drawBanners(g) {
   drawThreats(g);
+  uiCrop(g, () => drawBannersInner(g));
+}
+function drawBannersInner(g) {
+  if (view.port) { g.save(); g.translate(0, 8); drawBossBar(g); g.restore(); }
+  if (view.port && game.invincible) T(g, 'INVINCIBLE', W / 2, H + 2, '#9fe8ff', { align: 'center', scale: 0.9, weight: 700 });
   const S = game.bossSeq;
   if (game.state === 'play' && S && S.st === 'warn' && S.t > 0.2) {
     const a = 0.55 + 0.45 * Math.sin(S.t * 14);
@@ -292,7 +308,8 @@ function drawBanners(g) {
 /* ---- frame ------------------------------------------------------------------------------ */
 /** Repaint cached art when the screen scale changes enough to matter. */
 function ensureArtScale() {
-  const want = clamp(view.scale * view.zoom, 1, 3);
+  // an upright phone enlarges the picture, so its scenery is painted finer to match
+  const want = clamp(view.scale * view.zoom, 1, QUALITY.level ? 3 : 4.4);
   if (Math.abs(want - RS) <= RS * 0.12) return;
   RS = Math.round(want * 100) / 100;
 }
@@ -308,10 +325,13 @@ function renderFrame() {
   g.imageSmoothingEnabled = true;
   if ('imageSmoothingQuality' in g) g.imageSmoothingQuality = 'low';
   g.save();
-  g.beginPath(); g.rect(0, 0, W, H * view.zoom); g.clip();
+  g.beginPath(); if (view.port) g.rect(0, -view.top, W, view.full); else g.rect(0, 0, W, H * view.zoom); g.clip();
   // menus sit centred in a zoomed (upright phone) picture; the world and HUD undo this shift themselves
   g.translate(0, view.dy);
-  switch (game.state) {
+  if (view.port && MENU_STATES.has(game.state)) {
+    if (game.state === 'pause' || (game.state === 'options' && game.optFrom === 'pause')) { drawWorld(g); drawHUD(g); }
+    uiFull(g, () => PORT[game.state](g));
+  } else switch (game.state) {
     case 'boot': drawBoot(g); break;
     case 'title': drawTitle(g); break;
     case 'setup': drawSetup(g); break;
@@ -330,8 +350,8 @@ function renderFrame() {
     case 'ending': drawEnding(g); break;
     default: break;
   }
-  drawToasts(g);
-  if (game.fadeT > 0) { g.globalAlpha = Math.min(1, game.fadeT / 0.22); rect(g, 0, -H, W, H * 3, '#000000'); g.globalAlpha = 1; }
+  uiCrop(g, () => drawToasts(g));
+  if (game.fadeT > 0) { g.globalAlpha = Math.min(1, game.fadeT / 0.22); rect(g, 0, -H * 3, W, H * 8, '#000000'); g.globalAlpha = 1; }
   g.restore();
 }
 
@@ -339,16 +359,23 @@ function renderFrame() {
 function drawWorld(g) {
   const p = settings.shake && game.state === 'play' ? game.punch || 0 : 0;
   const z = view.zoom * (1 + p);
-  if (z <= 1.001) { view.pan = 0; drawWorldInner(g); return; }
+  if (z <= 1.001) { view.pan = 0; view.py = 0; drawWorldInner(g); return; }
   const h = game.hero, wv = W / z, hv = H / (1 + p);
   let want = (W - wv) / 2, py = 0;
   if (h) {
     const hx = h.x - game.camX;
-    want = view.zoom > 1.001 ? hx - wv * (h.face >= 0 ? 0.34 : 0.66) : hx - wv / 2;
+    want = view.zoom > 1.001 ? hx - wv * (h.face >= 0 ? 0.32 : 0.68) : hx - wv / 2;
+    const b = game.boss;
+    if (view.zoom > 1.001 && b && !b.dead) {
+      // frame the fight: centre between the two, but never lose the hero
+      const bx = b.x + (b.kind === 'ironclad' ? 20 : 0) - game.camX;
+      want = clamp((hx + bx) / 2 - wv / 2, hx - wv + 34, hx - 34);
+    }
     py = clamp(h.y - 14 - hv * 0.62, 0, H - hv);
   }
   want = clamp(want, 0, W - wv);
   view.pan = view.zoom <= 1.001 || Math.abs(want - view.pan) > wv ? want : view.pan + (want - view.pan) * 0.07;
+  view.py = py;
   g.save();
   g.translate(0, -view.dy); g.scale(z, z); g.translate(-view.pan, -py);
   g.beginPath(); g.rect(view.pan, py, wv, hv); g.clip();
@@ -357,6 +384,7 @@ function drawWorld(g) {
 }
 function drawHUD(g) {
   g.save(); g.translate(0, -view.dy);
+  if (view.port) { drawHudPort(g); g.restore(); return; }
   drawHUDInner(g);
   drawStyle(g);
   g.restore();

@@ -15,6 +15,8 @@ const MEDALS = [
   { id: 'duo', name: 'PARTNERS', how: 'CLEAR A DISTRICT WITH TWO PLAYERS' },
   { id: 'credit', name: 'ONE CREDIT', how: 'FINISH THE GAME WITHOUT CONTINUING' },
   { id: 'brutal', name: 'BRUTAL', how: 'FINISH THE GAME ON BRUTAL' },
+  { id: 'fury', name: 'UNLEASHED', how: 'FLOOR 4 WITH ONE FURY MOVE' },
+  { id: 'shield', name: 'OPEN SESAME', how: 'BREAK 5 RIOT SHIELDS IN ONE RUN' },
   { id: 'armory', name: 'ARMORY', how: 'USE A BAT, A PIPE AND A KNIFE IN ONE RUN' }
 ];
 const PROG = Object.assign({ ach: {}, reached: 0, runs: 0 }, store.get('prog', {}));

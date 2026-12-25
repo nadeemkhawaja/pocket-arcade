@@ -34,6 +34,27 @@ function spawnFoe(kind, x, y, face, opt) {
 
 function setSt(e, st) { e.st = st; e.t = 0; e.fired = false; e.shotN = 0; }
 
+/* ---- taking turns: only a few enemies may attack at once, and never from out of sight ---- */
+const ATTACKING = new Set(['jab', 'kick', 'windup', 'ready', 'aim', 'kneel', 'throw', 'burn', 'slash', 'nthrow', 'vanish', 'appear']);
+function mayAttack(e) {
+  if (!inSight(e.x, 5)) return false;
+  let n = 0;
+  for (const o of game.foes) if (o !== e && o.st !== 'dead' && (ATTACKING.has(o.st) || o.aiming)) n++;
+  if (n < game.diff.crowd) return true;
+  e.cd = rand(0.2, 0.5);
+  return false;
+}
+/** Someone from the same side is already standing in the way: queue instead of stacking up. */
+function queued(e, toward, adx) {
+  if (adx > 100) return false;
+  for (const o of game.foes) {
+    if (o === e || o.st === 'dead' || o.kind === 'dog' || o.runner || Math.abs(o.y - e.y) > 6) continue;
+    const gap = (o.x - e.x) * toward;
+    if (gap > 0 && gap < 17 || gap === 0 && o.id < e.id) return true;
+  }
+  return false;
+}
+
 /** Ninjas cannot be touched while vanished or in the first beat of a back flip. */
 function foeGhost(e) {
   if (!e.T.ninja) return false;
@@ -54,6 +75,10 @@ function foeAttackBox(e) {
   if (e.st === 'slash' && e.t >= w && e.t < w + 0.13) return f > 0 ? box(e.x + 3, e.y - 30, e.x + 29, e.y - 6) : box(e.x - 29, e.y - 30, e.x - 3, e.y - 6);
   if (e.kind === 'dog') return box(e.x - 7, e.y - 10, e.x + 7, e.y - 2);
   return null;
+}
+
+function foeInRange(T, adx) {
+  return (T.melee === 'jab' && adx < 25) || (T.melee === 'kick' && adx > 34 && adx < 72) || (T.mg && adx > 50) || (T.lob && adx > 48 && adx < 170) || (T.flamer && adx > 16 && adx < 64) || (T.gun && adx > 56);
 }
 
 function ladderUp(e, tx) {
@@ -115,7 +140,7 @@ function ninjaRun(e, h, alive, same, adx, toward, vis) {
       return;
     }
   }
-  if (e.ground && e.cd <= 0 && vis) {
+  if (e.ground && e.cd <= 0 && vis && (adx < 31 || (adx > 62 && adx < 200)) && mayAttack(e)) {
     if (adx < 31) { setSt(e, 'slash'); e.vx = 0; return; }
     if (adx > 62 && adx < 200) {
       if (chance(0.5)) setSt(e, 'nthrow');
@@ -209,7 +234,7 @@ function updateFoe(e, dt) {
   const alive = !h.dead && game.state === 'play';
   const dx = h.x - e.x, adx = Math.abs(dx), toward = dx >= 0 ? 1 : -1;
   const same = alive && !h.climb && Math.abs(h.y - e.y) < 14;
-  const vis = e.x > game.camX + 8 && e.x < game.camX + W - 8;
+  const vis = inSight(e.x, 5);
 
   if (!(T.ninja && ninjaState(e, dt, h, alive, toward))) switch (e.st) {
     case 'run': {
@@ -217,9 +242,7 @@ function updateFoe(e, dt) {
       if (T.dog) {
         if (!e.runner && alive && e.ground) e.face = toward;
         e.vx = e.ground ? e.face * e.sp : e.vx;
-        if (e.ground && same && e.face === toward && adx < 46 && e.cd <= 0) {
-          e.vy = -130; e.ground = false; e.vx = e.face * 150; e.cd = 1.3; chip.sfx('bark');
-        }
+        if (e.ground && same && e.face === toward && adx < 58 && adx > 14 && e.cd <= 0 && vis && mayAttack(e)) { setSt(e, 'ready'); e.vx = 0; chip.sfx('bark'); }
         break;
       }
       let move = e.face, stop = false;
@@ -238,13 +261,13 @@ function updateFoe(e, dt) {
         }
         const d = tx - e.x;
         if (Math.abs(d) > 2) move = d > 0 ? 1 : -1; else stop = true;
-        if (same && adx < 13) stop = true;
+        if (same && (adx < 13 || (move === toward && queued(e, toward, adx)))) stop = true;
       } else if (alive && same && e.face === toward && adx < 13) stop = true;
       e.face = move;
       e.vx = stop ? 0 : move * e.sp;
-      if (alive && same && e.face === toward && e.cd <= 0 && vis && e.ground) {
+      if (alive && same && e.face === toward && e.cd <= 0 && vis && e.ground && foeInRange(T, adx) && mayAttack(e)) {
         if (T.melee === 'jab' && adx < 25) { setSt(e, 'jab'); chip.sfx('throw'); }
-        else if (T.melee === 'kick' && adx > 34 && adx < 72) { setSt(e, 'kick'); e.vy = -160; e.vx = e.face * 135; e.ground = false; }
+        else if (T.melee === 'kick' && adx > 34 && adx < 72) { setSt(e, 'windup'); e.vx = 0; }
         else if (T.mg && adx > 50 && adx < 230) setSt(e, 'kneel');
         else if (T.lob && adx > 48 && adx < 170) setSt(e, 'throw');
         else if (T.flamer && adx > 16 && adx < 64) { setSt(e, 'burn'); e.vx = 0; }
@@ -252,6 +275,16 @@ function updateFoe(e, dt) {
       }
       break;
     }
+    case 'windup':
+      // the striker plants a foot before the flying kick
+      e.vx = 0;
+      if (e.t >= tw(0.24)) { setSt(e, 'kick'); e.vy = -160; e.vx = e.face * 135; e.ground = false; chip.sfx('whoosh'); }
+      break;
+    case 'ready':
+      // the dog crouches, then springs
+      e.vx = 0;
+      if (e.t >= tw(0.26)) { setSt(e, 'run'); e.vy = -130; e.ground = false; e.vx = e.face * 160; e.cd = 1.3; }
+      break;
     case 'burn': {
       // flame trooper: a hiss of warning, then a sustained jet
       e.vx = 0;
@@ -304,7 +337,7 @@ function updateFoe(e, dt) {
     case 'snipe': {
       e.vx = 0;
       if (alive && !e.aiming) e.face = toward;
-      if (!e.aiming && e.cd <= 0 && vis && alive && adx < 270) { e.aiming = true; e.aimT = 0; }
+      if (!e.aiming && e.cd <= 0 && vis && alive && adx < 270 && mayAttack(e)) { e.aiming = true; e.aimT = 0; }
       if (e.aiming) {
         e.aimT += dt;
         if (e.aimT < tw(0.55)) { e.ax = h.x; e.ay = h.y - (h.crouch || (h.roll && h.roll.tuck) ? 7 : 15); }
@@ -332,7 +365,8 @@ function updateFoe(e, dt) {
       break;
     case 'hurt':
       e.vx = approach(e.vx, 0, 220 * dt);
-      if (e.t > 0.32) {
+      if (e.t > 0.32 + (e.stun || 0)) {
+        e.stun = 0;
         if (T.ninja && e.ground) { setSt(e, 'vanish'); smokeBomb(e.x, e.y - 14); chip.sfx('poof'); }
         else { setSt(e, 'run'); e.cd = rand(0.3, 0.6); }
       }
@@ -406,6 +440,7 @@ function foeAnim(e) {
     case 'kneel': return ['mg', 0];
     case 'snipe': return ['snipe', 0];
     case 'kick': return ['kick', Math.min(1, t / 0.08)];
+    case 'windup': return ['kick', 0];
     case 'recover': return ['idle', 0];
     case 'climb': return ['climb', t / 0.13];
     case 'fall': return ['fall', 0];
@@ -432,6 +467,7 @@ function drawFoe(g, e, cx) {
   if (e.st === 'dead' && e.deadT > 0.85) alpha = clamp(1 - (e.deadT - 0.85) / 0.5, 0, 1);
   if (e.kind === 'dog') {
     drawDogV(g, sx, sy, e.face, e.dist / 5, !e.ground && e.st !== 'dead', e.st === 'dead', fl, alpha);
+    if (e.st === 'ready') drawGlint(g, sx + e.face * 9, sy - 10, 3, '#ffffff');
     return;
   }
   if (e.T.ninja) {
@@ -451,6 +487,7 @@ function drawFoe(g, e, cx) {
   if (e.st === 'aim' && !e.fired && e.t > tw(0.45) - 0.2) drawGlint(g, sx + e.face * 15, sy - 21, 3.2, '#ff6a4a');
   else if (e.st === 'kneel' && e.shotN === 0 && e.t > tw(0.5) - 0.2) drawGlint(g, sx + e.face * 15, sy - 11, 3.2, '#ff6a4a');
   else if ((e.st === 'jab' || e.st === 'slash') && e.t < w && e.t > w - 0.16) drawGlint(g, sx + e.face * 8, sy - (e.st === 'slash' ? 27 : 17), 3, '#ffffff');
+  else if (e.st === 'windup') drawGlint(g, sx + e.face * 7, sy - 10, 3, '#ffffff');
   else if (e.st === 'appear') drawGlint(g, sx + e.face * 2, sy - 23, 2.4, '#ff3a3a');
   else if (e.st === 'burn' && e.t < tw(0.42)) drawGlint(g, sx + e.face * 15, sy - 19, 3.4, '#ffb040');
   else if (e.st === 'throw' && !e.fired) drawGlint(g, sx - e.face * 5, sy - 31, 2.2, '#ff6a4a');

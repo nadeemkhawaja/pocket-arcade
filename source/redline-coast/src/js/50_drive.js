@@ -9,11 +9,29 @@ function newPlayer(carId) {
   return {
     car: c, x: 0, speed: 0, steer: 0, lean: 0, nitro: 0.34, nitroOn: false, nitroT: 0,
     drift: 0, driftDir: 0, driftT: 0, boostT: 0, spin: 0, spinDir: 0, slick: 0, safe: 0, bumpT: 0,
-    slip: 0, slipOn: false, brake: false, gas: false, off: false, skid: 0, crashT: 0, air: 0, airT: 1
+    slip: 0, slipOn: false, brake: false, gas: false, off: false, skid: 0, crashT: 0, air: 0, airT: 1, heat: 0, tier: 0, driftEase: 0, brakeWas: false, boostTop: 1.12, recover: 0, scrape: 0
   };
 }
 
-function topSpeed(p) { return MAX_SPEED * p.car.top * (p.nitroOn ? 1.27 : p.boostT > 0 ? 1.12 : p.slipOn ? 1.08 : 1); }
+const DRIFT_TIERS = [
+  null,
+  { heat: 0.55, name: 'DRIFT BOOST', col: '#7fe9ff', boost: 0.8, top: 1.1 },
+  { heat: 1.35, name: 'SUPER DRIFT', col: '#ffb03a', boost: 1.35, top: 1.15 },
+  { heat: 2.3, name: 'ULTRA DRIFT', col: '#ff5ad0', boost: 2, top: 1.2 }
+];
+function driftTier(heat) { let t = 0; for (let k = 1; k < DRIFT_TIERS.length; k++) if (heat >= DRIFT_TIERS[k].heat) t = k; return t; }
+/** Leave a slide. Only a clean release pays out. */
+function endDrift(clean) {
+  const g = game, p = g.p, t = DRIFT_TIERS[p.tier];
+  p.drift = 0;
+  if (!clean || !t) return;
+  p.boostT = t.boost; p.boostTop = t.top; g.punch = Math.max(g.punch, 0.02 * p.tier);
+  chip.sfx('drift'); popText(t.name, t.col); addScore(500 * p.tier * p.tier * mult()); g.stats.drifts++;
+  if (p.driftT >= 3) award('sideways');
+  if (p.tier === 3) { g.stats.ultra = (g.stats.ultra || 0) + 1; if (g.stats.ultra >= 5) award('ultra'); }
+}
+
+function topSpeed(p) { return MAX_SPEED * p.car.top * (p.nitroOn ? 1.27 : p.boostT > 0 ? (p.boostTop || 1.12) : p.slipOn ? 1.08 : 1); }
 
 /** One step of the player's car. I: held buttons. */
 function updatePlayer(dt, I) {
@@ -43,18 +61,23 @@ function updatePlayer(dt, I) {
     if (!wantN || p.nitro <= 0) { p.nitroOn = false; p.nitro = Math.max(0, p.nitro); chip.sfx('blow'); }
   }
 
-  // drift: tap the brake while turning at speed, then hold the turn
-  if (!p.drift && brake && Math.abs(p.steer) > 0.5 && sp > 0.55 && p.spin <= 0 && !p.off) { p.drift = 1; p.driftDir = sgn(p.steer); p.driftT = 0; p.driftEase = 0; chip.sfx('pass'); }
-  if (p.drift) {
+  // drift: tap the brake while turning at speed. The slide holds the bend for you and heats up through
+  // three stages; straighten up, or tap the brake again, to cash it in as a boost
+  if (!p.drift && brake && !p.brakeWas && Math.abs(p.steer) > 0.4 && sp > 0.5 && p.spin <= 0 && !p.off && p.air <= 0) {
+    p.drift = 1; p.driftDir = sgn(p.steer); p.driftT = 0; p.heat = 0; p.driftEase = 0; p.tier = 0; chip.sfx('pass');
+  } else if (p.drift) {
     p.driftT += dt;
-    // easing the wheel for a moment keeps the slide alive; turning the other way ends it
-    p.driftEase = sgn(steerIn) === p.driftDir ? 0 : (p.driftEase || 0) + dt;
-    const holding = sgn(steerIn) !== -p.driftDir && p.driftEase < 0.35 && sp > 0.4 && !p.off && p.spin <= 0;
-    if (!holding) {
-      if (p.driftT > 0.7) { p.boostT = Math.min(1.6, 0.5 + p.driftT * 0.45); chip.sfx('drift'); popText('DRIFT BOOST', '#7fe9ff'); addScore(Math.round(p.driftT * 400) * mult()); g.stats.drifts++; if (p.driftT >= 3) award('sideways'); }
-      p.drift = 0;
-    } else { p.nitro = Math.min(1, p.nitro + dt * 0.11); g.stats.driftT += dt; if (g.t % 0.2 < dt) addScore(20 * mult()); }
+    const into = sgn(steerIn) === p.driftDir, bend = seg.curve * p.driftDir;
+    p.heat += dt * (bend > 1 ? 0.95 + Math.min(1, bend / 5) * 0.5 : 0.5) * (into ? 1 : 0.7);
+    const tier = driftTier(p.heat);
+    if (tier > p.tier) { p.tier = tier; chip.sfx('pickup'); g.punch = Math.max(g.punch, 0.012 * tier); spawnSparks(4 + tier * 3); }
+    // easing the wheel lets it settle; a short opposite touch widens the line, a long one ends the slide
+    p.driftEase = into ? 0 : p.driftEase + dt * (steerIn ? 0.62 : 1);
+    const release = p.driftEase > 0.32 || (brake && !p.brakeWas && p.driftT > 0.25);
+    if (release || sp < 0.36 || p.off || p.spin > 0) endDrift(release);
+    else { p.nitro = Math.min(1, p.nitro + dt * (0.08 + 0.04 * p.tier)); g.stats.driftT += dt; if (g.t % 0.2 < dt) addScore(20 * (1 + p.tier) * mult()); }
   }
+  p.brakeWas = brake;
   if (p.boostT > 0) p.boostT -= dt;
 
   // speed
@@ -62,11 +85,12 @@ function updatePlayer(dt, I) {
   const grip = car.grip * (p.slick > 0 ? 0.4 : 1);
   if (p.slick > 0) p.slick -= dt;
   let acc = 0;
-  if (gas) acc = (MAX_SPEED / 4.4) * car.acc * (p.nitroOn ? 2.4 : p.boostT > 0 ? 1.8 : 1) * (1 - 0.55 * Math.min(1, p.speed / top) ** 2);
+  if (gas) acc = (MAX_SPEED / 4.4) * car.acc * (p.nitroOn ? 2.4 : p.boostT > 0 ? 1.8 : p.recover > 0 ? 1.7 : 1) * (1 - 0.55 * Math.min(1, p.speed / top) ** 2);
   if (brake && !p.drift) acc = -MAX_SPEED / 1.5;
   else if (brake) acc = -MAX_SPEED / 14;
   else if (!gas) acc = -MAX_SPEED / 6.5;
-  if (p.drift) acc -= MAX_SPEED / 30;
+  if (p.drift) acc -= MAX_SPEED / 36;
+  if (p.recover > 0) p.recover -= dt;
   p.speed += acc * dt;
   if (p.speed > top) p.speed = approach(p.speed, top, (MAX_SPEED / 2.2) * dt);
   // off the road: sand, grass and snow drag the car down
@@ -76,11 +100,21 @@ function updatePlayer(dt, I) {
 
   // steering and the pull of the corner
   const k = Math.min(1, sp * 1.6);
-  const turn = 2.35 * grip * (p.drift ? 1.35 : 1) * (0.4 + 0.6 * k);
+  const bendIn = p.drift && seg.curve * p.driftDir > 0;
+  const turn = (p.drift ? 1.75 : 2.35) * grip * (0.4 + 0.6 * k);
   p.x += p.steer * turn * dt * (sp > 0.02 ? 1 : 0);
-  const pull = seg.curve * sp * sp * 0.6 * (p.drift ? 0.8 : 1) * (p.slick > 0 ? 1.35 : 1) / Math.sqrt(car.grip);
+  const pull = seg.curve * sp * sp * 0.6 * (bendIn ? 0.16 : p.drift ? 0.9 : 1) * (p.slick > 0 ? 1.35 : 1) / Math.sqrt(car.grip);
   p.x -= pull * dt;
   p.x = clamp(p.x, -2.6, 2.6);
+  // a crash barrier keeps you on the road: it costs speed, never a wreck
+  p.scrape = Math.max(0, p.scrape - dt);
+  if (seg.rail && p.air <= 0 && p.x * seg.rail > 1.01 && p.x * seg.rail < 1.5) {
+    p.x = seg.rail * 1.0;
+    if (p.speed > MAX_SPEED * 0.66) p.speed = approach(p.speed, MAX_SPEED * 0.66, MAX_SPEED * 0.75 * dt);
+    if (p.scrape <= 0) { chip.sfx('bump'); g.shake = Math.max(g.shake, 2.5); breakChain(); }
+    p.scrape = 0.25;
+    if (Math.random() < 0.7) for (let k = 0; k < 2; k++) fxAdd({ k: 'spark', x: seg.rail * 34 + rand(-3, 3), y: rand(-16, -4), vx: -seg.rail * rand(10, 90), vy: rand(-120, -20), t: 0, life: rand(0.2, 0.4), col: '#ffd27a' });
+  }
   // tyres complain when the corner asks for more than the steering gives
   const load = Math.abs(seg.curve) * sp * sp * 0.6 / (2.35 * grip);
   p.skid = approach(p.skid, p.drift ? 1 : p.spin > 0 ? 1 : clamp((load - 0.72) * 3, 0, 1) * (Math.abs(p.steer) > 0.3 ? 1 : 0.3), dt * 6);
@@ -127,7 +161,7 @@ function roadsideHits(z0, z1) {
       if (s.hit) {
         if (dx > CAR_HW + (s.hw || 0.07)) continue;
         if (s.hit === 'ramp') { p.air = p.airT = 0.5 + 0.5 * Math.min(1.2, p.speed / MAX_SPEED); p.drift = 0; g.stats.jumps = (g.stats.jumps || 0) + 1; chip.sfx('nitro'); popText('BIG AIR!', '#ffd27a'); addScore(2000 * mult()); g.punch = 0.04; }
-        else if (s.hit === 'boost') { if (p.boostT < 1) { p.boostT = 1.3; p.speed = Math.max(p.speed, MAX_SPEED * 0.9); chip.sfx('drift'); popText('BOOST', '#7fe9ff'); g.punch = 0.03; } }
+        else if (s.hit === 'boost') { if (p.boostT < 1) { p.boostT = 1.3; p.boostTop = 1.14; p.speed = Math.max(p.speed, MAX_SPEED * 0.9); chip.sfx('drift'); popText('BOOST', '#7fe9ff'); g.punch = 0.03; } }
         else if (s.hit === 'cone') { s.gone = true; p.speed *= 0.9; chip.sfx('cone'); spawnDebris(s.off, '#ff6a2a', 5); breakChain(); g.shake = Math.max(g.shake, 2); g.stats.hits++; }
         else if (s.hit === 'oil') { if (p.spin <= 0 && p.safe <= 0) { p.spin = 0.9; p.spinDir = p.steer ? sgn(p.steer) : (Math.random() < 0.5 ? -1 : 1); p.drift = 0; chip.sfx('oil'); popText('OIL!', '#c08aff'); breakChain(); g.stats.hits++; } }
         else if (s.hit === 'ice') { p.slick = 1.3; if (!s.said) { s.said = true; chip.sfx('slip'); popText('ICE!', '#bfeaff'); } }
@@ -144,7 +178,7 @@ function roadsideHits(z0, z1) {
 function crash(keep, dir) {
   const g = game, p = g.p;
   p.speed = Math.min(p.speed, MAX_SPEED * keep + p.speed * 0.1);
-  p.x += dir * 0.12; p.safe = 1; p.crashT = 0.5; p.drift = 0; p.nitroOn = false;
+  p.x += dir * 0.12; p.safe = 1; p.crashT = 0.5; p.recover = 1.8; p.drift = 0; p.nitroOn = false;
   g.shake = 9; g.flash = 0.25; chip.sfx('crash'); spawnSparks(12); breakChain(); g.stats.crashes++; g.stageCrash++;
   popText('CRASH', '#ff5a5a');
   if (navigator.vibrate && settings.shake) { try { navigator.vibrate(60); } catch (e) { /* ignore */ } }
@@ -179,7 +213,7 @@ function updateTraffic(dt) {
       if (p.speed > c.speed) {
         const hard = p.speed - c.speed > MAX_SPEED * 0.3;
         p.speed = c.speed * (hard ? 0.72 : 0.92); c.speed *= 1.06; c.bump = 0.4; c.bumpDir = -sgn(dx) || 1;
-        p.x += sgn(dx || 1) * 0.07; p.safe = 0.55; p.bumpT = 0.3; p.drift = 0; p.nitroOn = false;
+        p.x += sgn(dx || 1) * 0.07; p.safe = 0.55; p.bumpT = 0.3; p.recover = 1.2; p.drift = 0; p.nitroOn = false;
         g.shake = hard ? 7 : 4; if (hard) g.flash = 0.18;
         chip.sfx(hard ? 'crash' : 'bump'); spawnSparks(hard ? 10 : 5); breakChain(); g.stats.hits++; g.stageCrash++;
         if (hard) popText('CRASH', '#ff5a5a');
@@ -338,7 +372,12 @@ function spawnDust(x, th) {
   const col = th.id === 'coast' ? (x < 0 ? '#f0d090' : '#5ab85a') : th.id === 'mesa' ? '#e8b878' : th.id === 'neon' ? '#4a4460' : '#f4f9ff';
   for (const sx of [-1, 1]) fxAdd({ k: 'puff', x: sx * 22 + rand(-4, 4), y: -2, vx: sx * rand(10, 40), vy: rand(-30, -8), t: 0, life: rand(0.35, 0.6), r: rand(4, 8), col, a: 0.6 });
 }
-function spawnSmoke() { for (const sx of [-1, 1]) fxAdd({ k: 'puff', x: sx * 23, y: -2, vx: sx * rand(4, 20) - game.p.steer * 30, vy: rand(-22, -6), t: 0, life: rand(0.35, 0.6), r: rand(3, 6), col: '#e8ecf4', a: 0.3 }); }
+function spawnSmoke() {
+  const p = game.p;
+  // sparks under the tyres take the colour of the drift stage
+  if (p.drift && p.tier) for (const sx of [-1, 1]) fxAdd({ k: 'spark', x: sx * 25 + rand(-3, 3), y: -2, vx: -p.driftDir * rand(30, 130), vy: rand(-90, -20), t: 0, life: rand(0.18, 0.34), col: DRIFT_TIERS[p.tier].col });
+  for (const sx of [-1, 1]) fxAdd({ k: 'puff', x: sx * 23, y: -2, vx: sx * rand(4, 20) - game.p.steer * 30, vy: rand(-22, -6), t: 0, life: rand(0.35, 0.6), r: rand(3, 6) + (p.drift ? 1.5 : 0), col: '#e8ecf4', a: p.drift ? 0.4 : 0.3 });
+}
 function spawnSparks(n) { for (let i = 0; i < n; i++) fxAdd({ k: 'spark', x: rand(-26, 26), y: rand(-20, -4), vx: rand(-120, 120), vy: rand(-160, -30), t: 0, life: rand(0.25, 0.55), col: i % 2 ? '#ffd27a' : '#ffffff' }); }
 function spawnDebris(off, col, n) { for (let i = 0; i < n; i++) fxAdd({ k: 'bit', x: (off - game.p.x) * 180 + rand(-8, 8), y: rand(-14, -2), vx: rand(-90, 90), vy: rand(-170, -60), t: 0, life: rand(0.5, 0.9), col, r: rand(1.5, 3.2), rot: rand(0, 6) }); }
 function spawnSparkle() { for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; fxAdd({ k: 'spark', x: 0, y: -16, vx: Math.cos(a) * 70, vy: Math.sin(a) * 70 - 20, t: 0, life: 0.4, col: '#fff2c0', g: 0 }); } }
@@ -381,7 +420,17 @@ function botInput() {
   const sp = p.speed / MAX_SPEED;
   const err = best - p.x + seg.curve * sp * sp * 0.045;
   if (err < -0.05) I.left = true; else if (err > 0.05) I.right = true;
-  if (Math.abs(seg.curve) >= 5.5 && sp > 0.9) I.gas = false;
+  // slide through the hard bends
+  if (!DBG.noDrift) {
+    const dir = sgn(seg.curve);
+    if (!p.drift && Math.abs(seg.curve) >= 3.6 && sp > 0.7 && Math.abs(p.x) < 0.85) { I.left = dir < 0; I.right = dir > 0; if (p.steer * dir > 0.45) I.brake = !p.brakeWas; }
+    else if (p.drift) {
+      const done = seg.curve * p.driftDir < 1.6;
+      I.left = I.right = false;
+      if (!done) { if (err * p.driftDir > -0.12 || p.driftEase > 0.2) { I.left = p.driftDir < 0; I.right = p.driftDir > 0; } else { I.left = p.driftDir > 0; I.right = p.driftDir < 0; } }
+    }
+  }
+  if (Math.abs(seg.curve) >= 5.5 && sp > 0.9 && !p.drift) I.gas = false;
   if (Math.abs(p.x) > 0.95 && sp > 0.6) I.gas = false;
   if (p.nitro > 0.5 && Math.abs(curve) < 3 && sp > 0.7) I.nitro = true;
   if (p.nitroOn && Math.abs(curve) < 4) I.nitro = true;

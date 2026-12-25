@@ -48,12 +48,13 @@ function layout() {
     // upright phone: zoom in on the action so the picture is taller, as far as the pad below allows
     gy = safe.t + 6;
     const baseH = (vw * H) / W;
-    const dp = $('dpad'), padTop = dp ? dp.getBoundingClientRect().top : 0;
-    const room = (padTop > vh * 0.4 ? padTop : vh * 0.7) - gy - 14;
-    zoom = clamp(room / baseH, 1, 1.9);
+    const dp = $('dpad'), bt = $('btns'), unit = vw / W, hud = HUD_P * PK * unit;
+    const padTop = dp ? Math.min(dp.getBoundingClientRect().top, bt.getBoundingClientRect().top) : 0;
+    const room = (padTop > vh * 0.36 ? padTop : vh * 0.66) - gy - 10 - hud;
+    // the score bar covers the strip of the world that the wide score bar would
+    zoom = clamp(room / ((H - HUD_H) * unit), 1, 2.05);
     gh = baseH * zoom;
-    // whatever height is still spare is shared above and below the picture
-    gy += Math.max(0, room - gh) * 0.5;
+    gy += hud - HUD_H * zoom * unit + Math.max(0, room - (H - HUD_H) * zoom * unit) * 0.4;
   } else if (touchOn) {
     // handheld landscape: the pad lives in side panels, the screen sits between them
     const pad = sizePad(vw, vh, false);
@@ -72,6 +73,8 @@ function layout() {
   view.dy = (H * (zoom - 1)) / 2;
   view.ox = Math.round(gx * dpr + (gw * dpr - W * s) / 2);
   view.oy = Math.round(gy * dpr + (gh * dpr - H * zoom * s) / 2);
+  view.port = touchOn && portrait;
+  view.top = view.oy / s; view.full = th / s; view.st = (safe.t * dpr) / s; view.sb = (safe.b * dpr) / s;
   document.documentElement.style.setProperty('--game-bottom', Math.round((view.oy + H * zoom * s) / dpr) + 'px');
 }
 function layoutTouch() { layout(); }
@@ -134,6 +137,7 @@ function frame(now) {
   pollInput();
   const tv = touchVisible();
   if (tv !== lastTouchState) { lastTouchState = tv; layout(); }
+  document.body.classList.toggle('menu', MENU_STATES.has(game.state));
   let steps = 0;
   while (acc >= STEP && steps < 8) {
     if (steps === 0) updateGame(STEP, input.held, takeInput());
@@ -185,7 +189,7 @@ function boot() {
   }
 
   // hooks for automated testing
-  const blank = () => ({ left: false, right: false, up: false, down: false, jump: false, punch: false, kick: false, special: false, start: false, pause: false, back: false, any: false });
+  const blank = () => ({ left: false, right: false, up: false, down: false, jump: false, punch: false, kick: false, special: false, dash: false, start: false, pause: false, back: false, any: false });
   window.__pagoda = {
     game, input, chip, settings, FLOORS, ETYPES, BOSS_DEFS, Chip, SONGS, parseTrack, DIFFS, drawSprite, CHARS,
     setManual(v) { manual = v; game.skipPerks = !!v; },
@@ -200,7 +204,7 @@ function boot() {
       if (!quiet) renderFrame();
     },
     render: renderFrame, newGame, startFloor, startDemo, setState, spawnFoe, makeBoss, layout, view, beginPlay, hurtHero, killFoe, qualifies, botInput, botPressed, updateGame, drawSprite, drawPortrait, drawMonkey, drawSnake, drawVase, drawLantern, drawPickup, drawDragonHead,
-    DBG, PROG, MEDALS, award, restartFloor, critRoll, PERKS, perk, offerPerks, takePerk, styleRank, styleAdd
+    DBG, PROG, MEDALS, award, restartFloor, critRoll, PERKS, perk, offerPerks, takePerk, styleRank, styleAdd, HERO_STATS, addPosture, startArt, ARTS
   };
 }
 

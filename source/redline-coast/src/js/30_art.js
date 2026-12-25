@@ -42,8 +42,15 @@ function drawCar(g, style, col, lean, o) {
   const S = CAR_STYLES[style], l = lean || 0, hw = S.bw / 2;
   o = o || {};
   const dark = shade(col, -0.45), lite = shade(col, 0.35), cs = l * 2.6;
-  // outside front wheel peeking past the body in a turn
-  if (l) { const sx = sgn(l); rrect(g, sx * (hw - 2) + (sx > 0 ? 0 : -Math.abs(l) * 3.2), -11, Math.abs(l) * 3.2 + 2, 10, 2, '#15161c'); }
+  // in a turn the near flank swings into view: door, sill, side glass and the front wheel
+  if (l && style !== 'truck') {
+    const sx = sgn(l), d = Math.abs(l) * 3.5, top = -S.bt;
+    rrect(g, sx > 0 ? hw + d - 9 : -hw - d + 1, -11.5, 8, 11, 2.4, '#101116');
+    poly(g, [sx * (hw - 4), -7, sx * (hw + d), -8.5, sx * (hw + d + 0.6), top + 9, sx * (hw + d - 2), top + 5, sx * (hw - 5), top + 0.4], shade(col, -0.34));
+    poly(g, [sx * (hw - 4), top + 1, sx * (hw + d - 2), top + 5, sx * (hw + d), top + 7.4, sx * (hw - 3), top + 4], shade(col, 0.08));
+    const cb = S.cw / 2;
+    if (style !== 'van') poly(g, [sx * (cb - 1) + cs * 0.4, top + 0.5, sx * (cb - 8) + cs, -S.ry + 3, sx * (cb - 6) + cs + sx * d * 0.7, -S.ry + 5, sx * (cb + d * 0.75), top + 2], '#1c3048');
+  } else if (l) { const sx = sgn(l); rrect(g, sx * (hw - 2) + (sx > 0 ? 0 : -Math.abs(l) * 3.2), -11, Math.abs(l) * 3.2 + 2, 10, 2, '#15161c'); }
   // rear tyres
   for (const sx of [-1, 1]) {
     rrect(g, sx * (hw - S.tw / 2 - 1) - S.tw / 2, -12, S.tw, 12, 2.6, '#121318');
@@ -110,10 +117,25 @@ function drawCar(g, style, col, lean, o) {
   else if (style === 'gt' || style === 'coupe') { for (const sx of [-1, 1]) { disc(g, sx * (hw - 10), ly + 2.4, 3.3, red); disc(g, sx * (hw - 18.5), ly + 2.4, 3.3, red); disc(g, sx * (hw - 10), ly + 2.4, 1.3, rgba('#ffffff', o.brake ? 0.8 : 0.3)); } rect(g, -hw + 24, ly + 1.6, S.bw - 48, 1.6, '#3a0c0c'); }
   else for (const sx of [-1, 1]) { rrect(g, sx * (hw - 9) - 6, ly, 12, lh, 1.4, red); rrect(g, sx * (hw - 9) - (sx > 0 ? 6 : -2), ly, 4, lh, 1, '#f0b040'); }
   if (o.brake || o.lights) for (const sx of [-1, 1]) drawGlowRaw(g, sx * (hw - 11), ly + 2.4, o.brake ? 13 : 8, '#ff3020', o.brake ? 0.9 : 0.5);
+  // roof shine, a third brake light, panel seams and wheel rims
+  if (style !== 'van') { g.fillStyle = rgba('#ffffff', 0.3); g.beginPath(); g.ellipse(cs - rw * 0.25, -S.ry + 1.4, rw * 0.55, 0.8, 0, 0, TAU); g.fill(); rrect(g, cs * 0.8 - 5, wy1 - 1.4, 10, 1.2, 0.5, o.brake ? '#ff6a5a' : '#7a1a16'); }
+  g.strokeStyle = rgba('#000000', 0.28); g.lineWidth = 0.5; g.beginPath(); g.moveTo(-hw * 0.58, -S.bt + 1); g.lineTo(-hw * 0.52, -10.6); g.moveTo(hw * 0.58, -S.bt + 1); g.lineTo(hw * 0.52, -10.6); g.stroke();
+  for (const sx of [-1, 1]) { rect(g, sx * (hw - 2.6) - 0.5, -S.bt + 5, 1, S.bt - 15, rgba('#ffffff', 0.16)); rect(g, sx * (hw - S.tw / 2 - 1) - S.tw / 2 + 0.6, -10.4, 0.7, 8.6, '#5a5e6c'); }
   // bumper and plate
   rrect(g, -hw + 2, -10.4, S.bw - 4, 4.4, 1.6, shade(col, -0.62));
   rrect(g, -8.5, -14.8, 17, 5, 0.9, '#f2efe0'); rect(g, -7.2, -13.2, 14.4, 1.8, '#30343e');
   if (style === 'rally') for (const sx of [-1, 1]) rect(g, sx * (hw - 7) - 5, -6, 10, 6, '#1a1b22');
+}
+/** The same art with a dark contour, so cars read clearly against road, sand and snow. */
+function contour(c, r, col) {
+  const w = c.width, h = c.height, m = makeCanvas(w, h), a = m.getContext('2d');
+  a.drawImage(c, 0, 0); a.globalCompositeOperation = 'source-in'; a.fillStyle = col; a.fillRect(0, 0, w, h);
+  const o = makeCanvas(w, h), b = o.getContext('2d');
+  b.globalAlpha = 0.85;
+  for (let k = 0; k < 12; k++) { const q = (k / 12) * TAU; b.drawImage(m, Math.cos(q) * r, Math.sin(q) * r); }
+  b.globalAlpha = 1; b.drawImage(c, 0, 0);
+  o.uw = c.uw; o.uh = c.uh;
+  return o;
 }
 /** A glow that does not depend on the fx setting, for use inside cached art. */
 function drawGlowRaw(g, x, y, r, col, a) {
@@ -124,10 +146,15 @@ function drawGlowRaw(g, x, y, r, col, a) {
 }
 function carArt(style, col, lean, flags, stripe) {
   const S = CAR_STYLES[style], h = S.ry + 14, w = S.bw + 30;
-  return art('car|' + style + col + lean + (flags || '') + (stripe || ''), w, h + 16, style === 'truck' ? 3 : 4, (g) => {
+  const key = 'car|' + style + col + lean + (flags || '') + (stripe || '');
+  if (ART_CACHE['o' + key]) return ART_CACHE['o' + key];
+  const px = style === 'truck' ? 3 : 4;
+  const c = art(key, w, h + 16, px, (g) => {
     g.translate(0, -14);
     drawCar(g, style, col, lean, { brake: flags === 'b', lights: flags === 'n', stripe });
   });
+  delete ART_CACHE[key];
+  return (ART_CACHE['o' + key] = contour(c, px * 0.8, '#0c0a14'));
 }
 
 /* ---- roadside ------------------------------------------------------------------- */
@@ -337,10 +364,11 @@ function horizonArt(theme, layer) {
   c = makeCanvas(w * px, h * px);
   const g = c.getContext('2d'); g.scale(px, px);
   const rnd = seeded(theme.seed + layer * 97), col = theme.far[layer];
+  let peaks = [];
   const ridge = (base, amp, n, jag) => {
     g.beginPath(); g.moveTo(0, h);
     const pts = []; for (let i = 0; i <= n; i++) pts.push(base - amp * (0.3 + 0.7 * rnd()) * (jag ? 1 : 0.8));
-    pts[n] = pts[0];
+    pts[n] = pts[0]; peaks = pts;
     for (let i = 0; i <= n; i++) { const x = (i / n) * w; if (jag) g.lineTo(x, pts[i]); else { const px0 = ((i - 0.5) / n) * w; g.quadraticCurveTo(px0, pts[i] - amp * 0.2, x, pts[i]); } }
     g.lineTo(w, h); g.closePath();
   };
@@ -353,7 +381,17 @@ function horizonArt(theme, layer) {
   } else {
     g.fillStyle = lgrad(g, 0, h - 70, 0, h, [[0, col], [1, theme.far[layer + 2] || col]]);
     ridge(h - (layer ? 14 : 30), layer ? 26 : 44, layer ? 18 : 11, theme.jag); g.fill();
-    if (theme.snow && !layer) { g.save(); g.clip(); g.fillStyle = rgba('#ffffff', 0.75); for (let i = 0; i < 40; i++) { const x0 = rnd() * w, y0 = h - 78 + rnd() * 26; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + 8, y0 + 9); g.lineTo(x0 - 3, y0 + 14); g.fill(); } g.fillRect(0, 0, w, h - 62); g.restore(); }
+    if (theme.snow && !layer) {
+      // a cap on every peak, cut to the slopes either side of it
+      const st = w / 11;
+      for (let i = 0; i <= 11; i++) {
+        const y = peaks[i], l = peaks[(i + 10) % 11], r = peaks[(i + 1) % 11];
+        if (y > l + 2 && y > r + 2) continue;
+        const k = 0.42, x = i * st, yl = y + Math.max(4, (l - y) * k), yr = y + Math.max(4, (r - y) * k);
+        poly(g, [x, y - 0.4, x + st * k, yr, x + st * 0.24, yr - 1, x + st * 0.14, yr + 5, x, y + (yr - y) * 0.6, x - st * 0.13, yl + 4, x - st * 0.25, yl - 1, x - st * k, yl], rgba('#ffffff', theme.night ? 0.72 : 0.92));
+        poly(g, [x, y - 0.4, x + st * k, yr, x + st * 0.24, yr - 1, x + st * 0.14, yr + 5, x, y + (yr - y) * 0.6], rgba('#3a5a8a', 0.22));
+      }
+    }
     if (theme.id === 'mesa' && !layer) { g.fillStyle = col; for (let i = 0; i < 5; i++) { const x0 = rnd() * (w - 60) + 10, bw = 26 + rnd() * 30, bh = 30 + rnd() * 26; g.fillRect(x0, h - 26 - bh, bw, bh + 26); g.fillRect(x0 - 5, h - 30, bw + 10, 30); } }
   }
   ART_CACHE[key] = c; c.uw = w; c.uh = h;

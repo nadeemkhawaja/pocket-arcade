@@ -6,7 +6,7 @@ const TITLE_ITEMS = ['START GAME', 'HOW TO PLAY', 'HIGH SCORES', 'MEDALS', 'OPTI
 const OPTION_ITEMS = ['MUSIC', 'EFFECTS', 'GLOW FX', 'SCREEN SHAKE', '3D VIEW', 'TOUCH PAD', 'BACK'];
 const PAUSE_ITEMS = ['RESUME', 'RESTART FLOOR', 'OPTIONS', 'QUIT GAME'];
 const HOWTO_PAGES = 4;
-const FIGHTERS = ['tao', 'lian'];
+const FIGHTERS = ['tao', 'lian', 'bao'];
 const LEVELS = ['novice', 'disciple', 'master', 'grandmaster'];
 
 function menuMove(n, P) {
@@ -51,7 +51,7 @@ function updateMenus(dt, I, P) {
     case 'select': {
       menuMove(4, P);
       const d = P.left ? -1 : P.right ? 1 : 0;
-      if (d && game.menu === 0) { settings.fighter = FIGHTERS[(FIGHTERS.indexOf(settings.fighter) + 1) % 2]; chip.sfx('select'); saveSettings(); }
+      if (d && game.menu === 0) { settings.fighter = FIGHTERS[(FIGHTERS.indexOf(settings.fighter) + d + FIGHTERS.length) % FIGHTERS.length]; chip.sfx('select'); saveSettings(); }
       if (d && game.menu === 1) { const n = LEVELS.length; settings.level = LEVELS[(Math.max(0, LEVELS.indexOf(settings.level)) + d + n) % n]; chip.sfx('move'); saveSettings(); }
       if (d && game.menu === 3) { const n = Math.min(PROG.reached, FLOORS.length - 1) + 1; settings.floor = (startFloorPick() + d + n) % n; chip.sfx('move'); saveSettings(); }
       if (d && game.menu === 2) { settings.invincible = !settings.invincible; chip.sfx(settings.invincible ? 'chime' : 'move'); saveSettings(); }
@@ -62,6 +62,7 @@ function updateMenus(dt, I, P) {
         if (hit.fighter) { settings.fighter = hit.fighter; game.menu = 0; chip.sfx('move'); saveSettings(); }
         else if (hit.level) { settings.level = hit.level; game.menu = 1; chip.sfx('move'); saveSettings(); }
         else if (hit.inv) { settings.invincible = !settings.invincible; game.menu = 2; chip.sfx(settings.invincible ? 'chime' : 'move'); saveSettings(); }
+        else if (hit.floor) { const n = Math.min(PROG.reached, FLOORS.length - 1) + 1; settings.floor = (startFloorPick() + hit.floor + n) % n; game.menu = 3; chip.sfx('move'); saveSettings(); }
         else if (hit.go) go = true;
         else if (hit.back) { setState('title'); chip.sfx('move'); break; }
       }

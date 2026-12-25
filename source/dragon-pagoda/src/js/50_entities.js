@@ -226,7 +226,7 @@ function releaseGrabbers(h, flung) {
 function hurtHero(h, dmg, dir, opt) {
   if (h.dead || h.inv > 0 || game.cheat || h.dashT > 0) return false;
   if (game.invincible) { h.flash = 0.06; sparks(h.x, h.y - 26, 4, '#b9a8ff'); chip.sfx('clang'); h.inv = 0.35; return false; }
-  const d = dmg * game.diff.dmg * (perk('iron') ? 0.67 : 1);
+  const d = dmg * game.diff.dmg * (perk('iron') ? 0.67 : 1) * (h.S.armor || 1);
   h.hp = Math.max(0, h.hp - d);
   styleHit();
   h.flash = 0.12;
@@ -416,7 +416,7 @@ function daggerAI(e, dt, dx, adx, toward, h) {
   // keep a throwing distance
   e.face = toward;
   let want = 0;
-  if (adx > 120) want = toward;
+  if (adx > Math.min(120, (seenR() - seenL()) * 0.42)) want = toward;
   else if (adx < 58) want = -toward;
   if (blockedAhead(e, toward, 16) && want === toward) want = 0;
   e.vx = want * e.speed;
@@ -424,7 +424,7 @@ function daggerAI(e, dt, dx, adx, toward, h) {
   if (e.vx) e.walkT += dt * e.speed;
   // stay on screen while throwing
   e.x = clamp(e.x, game.camX - 10, game.camX + W + 10);
-  if (e.cd <= 0 && adx < 170 && adx > 40 && e.x > game.camX + 8 && e.x < game.camX + W - 8 && !h.dead) setFoeSt(e, 'aim');
+  if (e.cd <= 0 && adx < 170 && adx > 40 && e.x > seenL() + 6 && e.x < seenR() - 6 && !h.dead) setFoeSt(e, 'aim');
 }
 
 function monkeyAI(e, dt, dx, adx, toward, h) {
@@ -1173,7 +1173,8 @@ function drawPops(g, cx) {
     if (p.t > 0.8 && Math.floor(p.t * 20) % 2) continue;
     const w = textWidth(p.s);
     const sc = p.t < 0.08 ? 1 + (0.08 - p.t) * 5 : 1;
-    g.save(); g.translate(clamp(x, w / 2 + 3, W - w / 2 - 3), Math.max(HUD_H + 3, y)); g.scale(sc, sc);
+    const x0 = seenL() - cx, x1 = seenR() - cx;   // stay inside the part an upright phone shows
+    g.save(); g.translate(x1 - x0 > w + 6 ? clamp(x, x0 + w / 2 + 3, x1 - w / 2 - 3) : (x0 + x1) / 2, Math.max(HUD_H + 3, y)); g.scale(sc, sc);
     T(g, p.s, 0, 0, p.col, { align: 'center', stroke: '#140a10', strokeW: 2, weight: 700 });
     g.restore();
   }

@@ -108,7 +108,7 @@ const LEVELS = {
     key: 'rookie', label: 'Rookie', name: 'SAM', partner: 'LEO',
     speed: 5.3, react: 0.28, pace: [13.5, 16.5], err: 0.14, width: 2.3, depth: [6.8, 9.0],
     aggr: 0.15, serve: [19, 23], serveIn: [0.62, 0.9], leaveOut: 0.15, lob: 0.06, drop: 0.0,
-    approach: 0.04, netReach: 0.85,
+    approach: 0.04, netReach: 0.85, read: 0,
     look: { shirt: '#ff8a3d', shirt2: '#ffd2a8', shorts: '#2c3e57', skin: 1, hair: 2, style: 'short', band: '#ffffff' },
     look2: { shirt: '#ff8a3d', shirt2: '#ffd2a8', shorts: '#2c3e57', skin: 4, hair: 0, style: 'buzz', band: '#ffd24a' }
   },
@@ -116,7 +116,7 @@ const LEVELS = {
     key: 'pro', label: 'Pro', name: 'MAYA', partner: 'IVY',
     speed: 6.0, react: 0.18, pace: [16.5, 20.5], err: 0.085, width: 3.1, depth: [7.8, 10.0],
     aggr: 0.45, serve: [24, 29], serveIn: [0.64, 0.93], leaveOut: 0.6, lob: 0.08, drop: 0.04,
-    approach: 0.16, netReach: 1.0,
+    approach: 0.16, netReach: 1.0, read: 0.35,
     look: { shirt: '#b44be1', shirt2: '#f0c9ff', shorts: '#ffffff', skin: 2, hair: 0, style: 'pony', band: '#ff6fb1' },
     look2: { shirt: '#b44be1', shirt2: '#f0c9ff', shorts: '#ffffff', skin: 5, hair: 3, style: 'bob', band: '#ffffff' }
   },
@@ -124,15 +124,15 @@ const LEVELS = {
     key: 'champ', label: 'Champion', name: 'KAI', partner: 'REX',
     speed: 6.8, react: 0.11, pace: [20, 25.5], err: 0.055, width: 3.8, depth: [8.4, 10.6],
     aggr: 0.85, serve: [29, 35], serveIn: [0.66, 0.95], leaveOut: 0.9, lob: 0.1, drop: 0.06,
-    approach: 0.28, netReach: 1.12,
+    approach: 0.28, netReach: 1.12, read: 0.7,
     look: { shirt: '#1d2230', shirt2: '#f2c94c', shorts: '#1d2230', skin: 3, hair: 4, style: 'spiky', band: '#f2c94c' },
     look2: { shirt: '#1d2230', shirt2: '#f2c94c', shorts: '#1d2230', skin: 0, hair: 1, style: 'short', band: '#f2c94c' }
   },
   legend: {
     key: 'legend', label: 'Legend', name: 'VERA', partner: 'NOX',
-    speed: 7.4, react: 0.075, pace: [22.5, 28], err: 0.035, width: 4.2, depth: [8.8, 10.9],
+    speed: 7.8, react: 0.06, pace: [24.5, 30], err: 0.024, width: 4.2, depth: [8.8, 10.9],
     aggr: 1.0, serve: [32, 38], serveIn: [0.7, 0.96], leaveOut: 0.96, lob: 0.12, drop: 0.09,
-    approach: 0.36, netReach: 1.2,
+    approach: 0.36, netReach: 1.2, read: 1,
     look: { shirt: '#c8102e', shirt2: '#ffd9a0', shorts: '#101318', skin: 2, hair: 4, style: 'pony', band: '#ffd24a' },
     look2: { shirt: '#c8102e', shirt2: '#ffd9a0', shorts: '#101318', skin: 4, hair: 0, style: 'buzz', band: '#ffd24a' }
   }
@@ -160,7 +160,7 @@ const HAIR_TONES = ['#2a1b12', '#5b3920', '#a35f2b', '#d8b26a', '#141414', '#7c2
 
 /* ---- Settings (remembered per browser) ------------------------------------ */
 const DEFAULTS = {
-  sfx: true, music: true, voice: true, guides: 'auto', shake: true, quality: 'auto', mute: false,
+  sfx: true, music: true, voice: true, guides: 'auto', shake: true, replays: true, quality: 'auto', mute: false,
   camSens: 55, camAim: true, camPreview: true,
   name: 'PLAYER', shirt: 0, skin: 0,
   mode: 'singles', controls: isTouchDevice ? 'touch' : 'keys', level: 'pro', format: 'g3', surface: 'hard', invincible: false

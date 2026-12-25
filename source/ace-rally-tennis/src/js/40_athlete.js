@@ -166,6 +166,11 @@ class Athlete {
     }
     this.armR = shadowy(new T3.Mesh(LIMB_GEO, mSkin));
     this.armL = shadowy(new T3.Mesh(LIMB_GEO, mSkin));
+    this.foreR = shadowy(new T3.Mesh(LIMB_GEO, mSkin));
+    this.foreL = shadowy(new T3.Mesh(LIMB_GEO, mSkin));
+    this.elbR = ball(mSkin, 0.047, 1, 1, 1, SPH_LO); this.elbL = ball(mSkin, 0.046, 1, 1, 1, SPH_LO);
+    this.sleeveR = shadowy(new T3.Mesh(LIMB_GEO, mShirt)); this.sleeveL = shadowy(new T3.Mesh(LIMB_GEO, mShirt));
+    for (const m of [this.foreR, this.foreL, this.elbR, this.elbL, this.sleeveR, this.sleeveL]) this.spine.add(m);
     this.spine.add(this.armR); this.spine.add(this.armL);
     this.handR = shadowy(ball(mSkin, 0.056));
     this.handL = shadowy(ball(mSkin, 0.054));
@@ -427,13 +432,13 @@ class Athlete {
     const eyeY = this.blink > 0 ? 0.006 : 0.027 * 1.4;
     for (const e of this.eyes) e.scale.y = eyeY;
 
-    this.placeArm(this.armR, this.shoulders[0], this.hR, 0.052);
-    this.placeArm(this.armL, this.shoulders[1], this.hL, 0.05);
+    this.bendArm(1, this.armR, this.foreR, this.elbR, this.sleeveR, this.shoulders[0], this.hR);
+    this.bendArm(-1, this.armL, this.foreL, this.elbL, this.sleeveL, this.shoulders[1], this.hL);
     this.handR.position.copy(this.hR);
     this.handL.position.copy(this.hL);
     // wristband sits a little up the forearm
-    this.wrist.position.copy(this.hR).lerp(this.shoulders[0], 0.16);
-    _d.copy(this.shoulders[0]).sub(this.hR).normalize();
+    this.wrist.position.copy(this.hR).lerp(this.elbR.position, 0.26);
+    _d.copy(this.elbR.position).sub(this.hR).normalize();
     this.wrist.quaternion.setFromUnitVectors(UPV, _d);
     this.wrist.scale.set(0.06, 0.05, 0.06);
     if (this.racket) {
@@ -447,6 +452,24 @@ class Athlete {
       this.racket.quaternion.setFromRotationMatrix(_m1);
       this.racket.position.copy(this.hR);
     }
+  }
+
+  /** Two-bone arm: the elbow drops down and out, and straightens as the reach grows. */
+  bendArm(side, upper, fore, elbow, sleeve, sh, hand) {
+    const U = 0.3;
+    _d.copy(hand).sub(sh);
+    const len = Math.max(0.05, _d.length()), dir = _d.multiplyScalar(1 / len);
+    const h = len < U * 2 ? Math.sqrt(U * U - len * len / 4) : 0;
+    // the bend points down and outward, at right angles to the reach
+    const e = elbow.position.set(side * 0.75, -1, 0.35);
+    e.addScaledVector(dir, -e.dot(dir));
+    if (e.lengthSq() < 1e-4) e.set(side, 0, 0);
+    e.normalize().multiplyScalar(h).addScaledVector(dir, len / 2).add(sh);
+    this.placeArm(upper, sh, e, 0.05);
+    this.placeArm(fore, hand, e, 0.046);
+    sleeve.position.copy(upper.position).lerp(sh, 0.5);
+    sleeve.quaternion.copy(upper.quaternion);
+    sleeve.scale.set(0.074, upper.scale.y * 0.5, 0.074);
   }
 
   placeArm(mesh, sh, hand, r) {

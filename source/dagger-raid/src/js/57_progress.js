@@ -21,6 +21,7 @@ const MEDALS = [
   { id: 'elite', name: 'ELITE OPERATIVE', desc: 'FINISH THE MISSION ON ELITE' },
   { id: 'srank', name: 'S FOR STYLE', desc: 'REACH STYLE RANK S' },
   { id: 'team', name: 'BAND OF THREE', desc: 'FREE TWO SOLDIERS TO FILL YOUR TEAM' },
+  { id: 'guard', name: 'STEEL WALL', desc: 'LAND 5 PERFECT GUARDS' },
   { id: 'build', name: 'FULLY LOADED', desc: 'CARRY 4 UPGRADES AT ONCE' }
 ];
 

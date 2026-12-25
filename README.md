@@ -21,13 +21,15 @@ A side-scrolling commando game in the classic arcade style, drawn in sharp vecto
 - Every stage fields its own army in its own uniform: rust guerrillas with machetes and dogs in the jungle, winter riflemen, snipers and paratroopers on the rail line, tan flame troopers at the refinery, black-clad guards and ninjas in the citadel
 - An air raid siren winds up at the start of a stage, before big enemy waves and when a boss approaches
 - Knife combos (stab, slash, thrust), crouch and jump attacks, parries that cut bullets out of the air, critical hits and backstabs
+- Guard: hold to block from the front, or raise it just in time to turn shots back and stagger blades; three guard plates that recharge, and flames burn through
+- Fair crowds: enemies take turns, never attack from outside the picture, and show a glint before every strike
 - Ninja movement: dash roll with a dodge window, counter strikes, double jump somersault, air dash, dive stab and wall kick
 - Weapons: Katana (reflects shots), Tri-Knife, Shuriken, Grenade, Rocket and Flamethrower
 - Enemy ninjas that vanish in smoke, throw shuriken and strike from behind
 - Captives to free, crates, explosive barrels and mines
 - Chain bonuses, extra lives at 30,000 points and every 70,000 after, continues and a top-5 high score table
 - Four levels (Recruit, Soldier, Veteran, Elite) and an Invincible mode for a no-damage playthrough (scores and medals are off)
-- 19 medals, stage select for stages you have reached, two unlockable outfits and Restart Stage in the pause menu
+- 20 medals, stage select for stages you have reached, two unlockable outfits and Restart Stage in the pause menu
 - Upgrade cards: pick one of three power-ups before every stage (12 in all), so each run plays differently
 - Style rank from D to S that multiplies chain scores, with a camera push-in on critical hits and finishing blows
 - A war-zone film score: marching snare cadence, war drums, urgent low strings, horns and a distant choir, with field gunfire, rolling blasts and far-off battle ambience
@@ -35,10 +37,11 @@ A side-scrolling commando game in the classic arcade style, drawn in sharp vecto
 | Action | Keyboard | Gamepad | Touch |
 | --- | --- | --- | --- |
 | Move and climb | Arrow keys or WASD | Stick or D-pad | Pad |
-| Knife | Z, J or F | X | B |
-| Jump | X, K or Space | A | A |
-| Special weapon | C or L | B or Y | C |
-| Dash | V, Q or Shift | LB or RB | D |
+| Knife | Z, J or F | X | Knife |
+| Jump | X, K or Space | A | Jump |
+| Special weapon | C or L | B or Y | Special |
+| Dash | V, Q or Shift | LB or RB | Dash |
+| Guard | E or G (hold) | LT | Guard (hold) |
 | Pause | P, Esc or Enter | Start | II |
 
 Down crouches. Down plus Jump drops through a walkway. Jump again in the air to somersault, press Down plus Knife in the air to dive, and double tap a direction to dash.
@@ -50,6 +53,9 @@ Bright stadium tennis with full tennis scoring. Your player runs to the ball on 
 - Swing by raising a hand at the webcam, or play with the keyboard, mouse or touch screen
 - Singles, Doubles and Practice modes
 - Four opponents (Rookie, Pro, Champion and Legend), courts on Hard, Grass and Clay plus an unlockable Royal indoor court, and match lengths from one game to best of three sets
+- Opponents above Rookie learn which side you favour, so mixing your directions wins more points
+- Slow-motion replays of aces, well-built winners and long rallies (tap to skip, or turn them off in Settings)
+- Every court is its own venue: a sunny hard court, a green garden court, clay in evening light and a floodlit indoor arena
 - Power shot: three perfectly timed swings in a row charge a faster shot that cannot miss
 - Invincible rules: a point you would lose is replayed instead (wins do not count toward your record or medals)
 - 14 medals to earn
@@ -65,13 +71,15 @@ A kung fu climb in hand-drawn HD, inspired by 1980s arcade brawlers but with its
 
 - Five floors: Lantern Hall, Drum Gallery, Iron Forge, Mirror Shrine and Dragon Summit, each with its own hazard
 - Five guardians: Crimson Fan, Jade Spear, Iron Ox, Mirror Monk and Shadow Abbot
-- Two fighters: Tao (heavy kicks) and Lian (double jump, faster chi)
+- Three fighters: Tao (heavy kicks), Lian (triple jump, faster chi) and Bao (heavy fists, takes less damage)
+- Standing jars: punch one for treasure, or kick it to bowl enemies over
+- Guardians have a balance meter: fill it to stagger them. At half health each one unleashes a signature art
 - Three-hit combos with launching finishers, sweeps, jump attacks and dagger deflects
 - Chi meter and the Dragon Wave super; mash to break free from grabs
 - Ninja arts: dash with a dodge window, shadow strikes, flips, wall jumps and critical hits
 - Weapons to pick up: nunchaku, bo staff and shuriken, plus enemy ninjas on the upper floors
 - Four levels (Novice, Disciple, Master, Grandmaster) and an Invincible mode
-- 10 medals, a quick start from any floor you have reached and Restart Floor in the pause menu
+- 12 medals, a quick start from any floor you have reached and Restart Floor in the pause menu
 - Upgrade cards before every floor (8 in all) and a style rank from D to S
 - Its own temple sound: plucked strings, bamboo flute, taiko, woodblock and gong in pentatonic modes
 - Floor timer, tally bonuses, continues and a top-5 score table
@@ -96,23 +104,28 @@ An open-road racer drawn the classic arcade way (scaled sprites on a segmented r
 - Tunnels, jump ramps, boost pads and police chases that you can outrun or dodge
 - On a phone held upright the race fills the whole screen; slide your thumb along the steering bar for smooth, analog steering, with brake and nitro on the right
 - Rocket start: hit nitro as the lights say GO
-- Drift (tap brake while turning) for a boost, nitro, slipstream, and near-miss chains that multiply the score
+- Three-stage drifting: tap brake in a bend and hold the slide; the sparks turn blue, orange, then pink, and straightening up pays out a bigger boost at each stage
+- Crash barriers on the sea wall and the outside of hard bends keep you on the road at the cost of speed
+- Nitro, slipstream, and near-miss chains that multiply the score
 - Three cars with different speed, acceleration and grip; four levels from Cruise to Legend
-- Pick-ups, twelve medals, high scores, and a touch pad with automatic gas on phones
+- Pick-ups, fourteen medals, high scores, and a touch pad with automatic gas on phones
 - Keys: arrows steer and accelerate, Z brakes, Space fires nitro, P pauses, M mutes
 
 ## Iron Alley
 
 An original two-player street brawler: own characters, gang, districts and soundtrack. Brick tenements with lit windows, drainpipes, grime and graffiti line the streets; fighters walk in a guarded stance with a weighted stride.
 
-- Two heroes: Kade (heavy hands) and Suki (fast feet); player two can join at any time
-- Four districts: Neon Market, Freight Yard, Steel Foundry and Viper Tower, each ending in a boss (Tank, Ratchet, Forge, The Warden)
+- Three heroes: Kade (heavy hands), Suki (fast feet) and Duke (a wrestler whose throws hit hardest); player two can join at any time
+- Four districts: Neon Market, Freight Yard, Steel Foundry and Viper Tower, each ending in a boss (Tank, Ratchet, Forge, The Warden) with a signature attack: the danger spots are marked on the floor first, and he is winded afterward
+- Shield carriers to break open, stun baton chargers and fire bottle throwers join the gang; enemies take turns, show a glint before each blow and never strike from outside the picture
+- Tap a direction twice to run, attack to tackle, and fill the fury bar for a move that floors everyone nearby
 - Classic belt-scroller fighting with weight: jab, jab, hook; side kick and roundhouse; the back elbow; flying kick; a jumping spin kick on a short recharge
-- Two quick hits double an enemy over. Punch him again to grab his head: two punches are knees, the third (or a kick) lifts him over your head and slams him down behind you
+- Two quick hits double an enemy over. Punch him again to grab his head: two punches are knees, the third (or a kick) lifts him over your head and slams him down behind you, while jump hurls him forward into his friends
 - Weapons swing on punch; kicks still work with a bat or pipe in your hand
 - Punks pin your arms from behind while a partner hits you; mash any button to break free
 - Knock weapons loose and take them (bats, pipes, knives), lift and throw oil drums, and throw the gang into pits (but do not fall in yourself)
-- Four levels from Easy to Brutal, lives and continues, twelve medals, high scores with initials
+- Four levels from Easy to Brutal, lives and continues, fourteen medals, high scores with initials
+- Upright phones get the full height of the screen: a taller street, a large health bar and menus with big buttons
 - Keys: player one arrows, Z punch, X kick, C jump, V spin kick; player two W A S D, F punch, G kick, H jump, T spin kick; P pauses, M mutes
 
 ## Phones, tablets and computers
@@ -170,13 +183,15 @@ Ace Rally Tennis renders its 3D court with [three.js](https://threejs.org) (MIT 
 Play at `/pickleball/`. Championship pickleball in 3D (three.js r128), imported from the
 [Pickleball-Tour-Pro](https://github.com/nadeemkhawaja/Pickleball-Tour-Pro) repository and since upgraded here.
 
-- Doubles or singles against an AI tour rated 3.5 Club, 4.5 Pro or 5.5+ Master
-- Six venues: Grand Slam Arena, Sunset City Rooftop, Downtown Park Courts, Malibu Beach Club, Floating Lake Court (a pontoon court on a mountain lake) and Ocean Cruise Deck (the top deck of a liner at sea)
-- Realistic athletes with two-tone kit and full-body running and swing animation; cinematic lighting with sky reflections, animated water with sun glints, a see-through mesh net and textured court surfaces
-- On an upright phone the camera frames the whole court from high behind you, and the scoreboard shows name plates with big score boxes
-- Female or male pro, three outfit colourways, a live umpire calling the kitchen and the two-bounce rule
-- Optional webcam swing: raise your hand in the green box
-- Controls: W A S D or arrows move, Space drive, E or X dink, Q or Z lob, Shift Erne; on a phone, the touch pad and the LOB, DINK and DRIVE buttons
+- World Tour: six venues, six named rival pairs, each a step stronger, with progress saved; or a Quick Match with your own venue, player, kit, format, rivals and length
+- Six venues: Downtown Park, Malibu Beach Club, Sunset Rooftop, Floating Lake Court, Ocean Cruise Deck and Grand Slam Arena
+- Timing matters: a ring closes at your feet, and a swing on the beat is faster, more accurate and can force errors. High balls become smashes, and good timing charges a power shot
+- Real rules: a solid net, serves to the diagonal box, two bounces, kitchen faults, both partners serving, win by two
+- Partner and rivals read the ball's flight, share the court, leave balls that are going out and aim for the gaps
+- Players coil before contact, hit forehands and backhands, and celebrate or slump after a point
+- The camera follows close behind you on an upright phone; courtside and overhead views are in Settings
+- Match statistics, pause, sound and umpire switches, and an optional webcam swing
+- Controls: W A S D or arrows move and aim, Space drive, E or X dink, Q or Z lob, Shift power, P pause; on a phone, a thumb stick and four shot buttons
 
-Source: `source/pickleball-tour-pro/src/index.html`. Its build inlines three.js r128
-(MIT licence, `source/pickleball-tour-pro/vendor/LICENSE-three.txt`) in place of the CDN link, so the page needs no outside requests.
+Source: `source/pickleball-tour-pro/src/` (page, styles and numbered game files). Its build inlines three.js r128
+(MIT licence, `source/pickleball-tour-pro/vendor/LICENSE-three.txt`). Only the display font comes from Google Fonts, with system fonts as a fallback.

@@ -4,7 +4,7 @@
    in the top part of the screen and the camera pans to follow the fight.
    ========================================================================== */
 
-const view = { scale: 2, ox: 0, oy: 0, zoom: 1, dy: 0 };
+const view = { scale: 2, ox: 0, oy: 0, zoom: 1, dy: 0, port: false, st: 0, sb: 0, pad: 0 };
 const C = { ink: '#ffffff', dim: '#9aa3bd', red: '#ff3d5a', gold: '#ffd27a', cyan: '#7fe9ff', green: '#7dffa0', pink: '#ff7ad0', shadow: 'rgba(0,0,0,0.7)' };
 let YS = 100;                      // how far below the horizon the car's wheels sit (larger on an upright phone)
 const RV = { zf: 1, hy: 98, ih: H, carY: 200, hyS: 98 };   // this frame's race view: zoom, horizon, inner height, and where the car and horizon land on screen
@@ -14,6 +14,7 @@ const MT = { s: 1 };
 const MENU_TALL = { title: 1.5, select: 1.55, options: 1.45, howto: 1.45, scores: 1.38, medals: 1.85, intro: 1.4, pause: 1.7, clear: 1.45, gameover: 1.5, ending: 1.3, entry: 1.6 };
 function isTall() { return view.zoom > 1.6; }
 function hitArea(x0, y0, x1, y1, data) {
+  if (UI) { game.hits.push(Object.assign({ x0: x0 * UI.s + UI.ox, y0: y0 * UI.s + UI.oy, x1: x1 * UI.s + UI.ox, y1: y1 * UI.s + UI.oy }, data)); return; }
   const s = MT.s, cx = W / 2, cy = H / 2;
   game.hits.push(Object.assign({ x0: cx + (x0 - cx) * s, y0: cy + (y0 - cy) * s, x1: cx + (x1 - cx) * s, y1: cy + (y1 - cy) * s }, data));
 }
@@ -33,8 +34,9 @@ const SV = { zf: 1, y: 0, x0: 0, w: W };
 function streetView() {
   const tall = view.zoom > 1.15, vh = viewH();
   SV.zf = tall ? Math.min(2.0, (vh - 70) / H, view.zoom) : 1;
+  if (view.port) SV.zf = clamp((vh - view.pad - view.st - 112) / H, 1.3, 2.1);
   SV.w = W / SV.zf;
-  SV.y = tall ? Math.max(30, vh - H * SV.zf) : 0;
+  SV.y = view.port ? vh - view.pad - H * SV.zf : tall ? Math.max(30, vh - H * SV.zf) : 0;
   let mid = game.camX + W / 2;
   const live = liveHeroes();
   if (live.length) mid = live.reduce((a, h) => a + h.x, 0) / live.length;
@@ -63,7 +65,10 @@ function drawStreet(g) {
   drawStageLive(g, si, cam, true);
   for (let i = Math.floor(cam / TILE); i * TILE < cam + v.w; i++) if (i >= 0) g.drawImage(stageTile(si, 1, i, px), i * TILE - cam, 0, TILE + 2, H);
   g.translate(-cam, 0);
+  if (view.port) keepFloor(g, v);
   drawPits(g, cam, v.w);
+  drawMood(g, S.id, cam, v.w);
+  drawZones(g);
   // shadows first, then every body back to front
   const bodies = [];
   for (const h of gm.heroes) if (h.active && !(h.state === 'dead')) bodies.push(h);
@@ -79,6 +84,7 @@ function drawStreet(g) {
     else if (b.kind) drawBody(g, b);
     else drawItem(g, b);
   }
+  drawBottles(g);
   drawFxWorld(g);
   // floating score
   for (const q of gm.pops) { g.globalAlpha = Math.min(1, (1 - q.t) * 2); T(g, q.s, q.x, q.z - 70 - q.t * 18, q.col, { align: 'center', weight: 700, scale: 1.1 }); }
@@ -88,6 +94,7 @@ function drawStreet(g) {
   // the GO arrow
   if (gm.goT > 0 && gm.state === 'play' && blink(3)) { T(g, 'GO', v.w - 44, 60, C.gold, { align: 'center', scale: 2.4, display: true, stroke: 'rgba(0,0,0,0.7)', strokeW: 2 }); poly(g, [v.w - 28, 64, v.w - 16, 72, v.w - 28, 80], C.gold); }
   g.restore();
+  if (view.port) extendStreet(g, v);
   // markers for anyone off the side of an upright view
   if (v.zf > 1 && gm.state === 'play') for (const f of gm.foes) { const x = (f.x - v.x0) * v.zf; if (x < 0 || x > W) { const y = v.y + (f.z - 30) * v.zf, L = x < 0; poly(g, L ? [3, y, 11, y - 5, 11, y + 5] : [W - 3, y, W - 11, y - 5, W - 11, y + 5], f.boss ? C.red : 'rgba(255,255,255,0.7)'); } }
   if (settings.fx) { g.fillStyle = rgrad(g, W / 2, v.y + H * v.zf * 0.5, H * 0.4 * v.zf, W * 0.75, [[0, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,10,0.45)']]); g.fillRect(0, v.y, W, H * v.zf); }
@@ -124,7 +131,7 @@ function drawBody(g, f) {
   if (f.spawnT > 0 && f.boss) g.globalAlpha = 1;
   const flash = f.flash > 0.05 ? '#ffffff' : f.inv > 0 && f.hero && f.state !== 'getup' && Math.floor(game.t * 16) % 2 ? false : null;
   // arcade blink while invincible: the figure flickers on and off
-  if (f.inv > 0 && f.hero && f.state !== 'getup' && f.state !== 'down' && Math.floor(game.t * 14) % 2) { g.restore(); return; }
+  if (f.inv > 0 && f.hero && f.atk !== 'fury' && f.state !== 'getup' && f.state !== 'down' && Math.floor(game.t * 14) % 2) { g.restore(); return; }
   const a = f.alpha === undefined ? 1 : f.alpha;
   if (f.weapon && f.weapon !== 'drum') SPRITE_SWAP = { bat: f.weapon === 'knife' ? 'knife' : f.weapon, knife: 'knife' };
   let anim = f.anim, frame = f.frame;
@@ -133,6 +140,7 @@ function drawBody(g, f) {
   SPRITE_HOLD = f.weapon && f.weapon !== 'drum' && f.state !== 'down' && f.state !== 'fall' ? (f.weapon === 'knife' ? 'knife' : f.weapon) : null;
   drawSprite(g, f.kind, anim, frame, f.face, 0, 0, flash, a);
   SPRITE_SWAP = null; SPRITE_HOLD = null;
+  drawExtras(g, f);
   if (f.weapon === 'drum') { const k2 = CHARS[f.kind].k; g.save(); g.translate(f.face * 1, -k2 * 29); drawItem(g, { type: 'drum', x: 0, z: 0, h: 0, id: 0 }); g.restore(); }
   // a ring under each player so you can tell who is who
   if (f.hero && game.players > 1) { T(g, 'P' + (f.slot + 1), 0, -CHARS[f.kind].k * 33, f.slot ? C.cyan : C.red, { align: 'center', weight: 700, scale: 0.9 }); }
@@ -179,8 +187,8 @@ function drawFxWorld(g) {
     const t = f.t / f.life, x = f.x, y = f.z + f.y;
     if (f.k === 'star') { g.save(); g.translate(x, y); g.rotate(f.t * 6); g.globalAlpha = 1 - t; const s = f.s * (0.6 + t * 0.8); poly(g, [0, -s, s * 0.22, -s * 0.22, s, 0, s * 0.22, s * 0.22, 0, s, -s * 0.22, s * 0.22, -s, 0, -s * 0.22, -s * 0.22], f.col); disc(g, 0, 0, s * 0.3, '#ffffff'); g.restore(); if (settings.fx) drawGlow(g, x, y, f.s * 1.6, f.col, 0.6 * (1 - t)); }
     else if (f.k === 'spark') { g.globalAlpha = 1 - t; stampLine(g, x, y, x - f.vx * 0.03, y - f.vy * 0.03, 1.1, f.col); }
-    else if (f.k === 'puff') { const r = f.r * (1 + t * 1.6); g.globalAlpha = 0.35 * (1 - t); disc(g, x, y, r, f.col); }
-    else if (f.k === 'ring') { g.globalAlpha = 1 - t; g.strokeStyle = f.col; g.lineWidth = 3 * (1 - t) + 0.5; g.beginPath(); g.ellipse(x, f.z, 10 + t * 80, 3 + t * 20, 0, 0, TAU); g.stroke(); }
+    else if (f.k === 'puff') { const r = f.r * (1 + t * 1.6); g.globalAlpha = 0.6 * (1 - t); g.drawImage(glowSprite(f.col), x - r * 1.7, y - r * 1.4, r * 3.4, r * 2.8); }
+    else if (f.k === 'ring') { if (t < 0) continue; g.globalAlpha = 1 - t; g.strokeStyle = f.col; g.lineWidth = 3 * (1 - t) + 0.5; g.beginPath(); g.ellipse(x, f.z, 10 + t * 80, 3 + t * 20, 0, 0, TAU); g.stroke(); }
     else if (f.k === 'bit') { g.globalAlpha = 1 - t * t; g.save(); g.translate(x, y); g.rotate(f.t * 10); rect(g, -f.r, -f.r * 0.6, f.r * 2, f.r * 1.2, f.col); g.restore(); }
   }
   g.globalAlpha = 1;
@@ -190,7 +198,7 @@ function drawFxWorld(g) {
 function heroPanel(g, h, x, right) {
   const al = right ? 'right' : 'left', sx = right ? -1 : 1, col = h.slot ? C.cyan : C.red;
   if (!h.active) {
-    T(g, h.slot ? 'PLAYER 2' : 'PLAYER 1', x, 6, C.dim, { align: al, weight: 700, scale: 0.9 });
+    if (!input.usingTouch) T(g, h.slot ? 'PLAYER 2' : 'PLAYER 1', x, 6, C.dim, { align: al, weight: 700, scale: 0.9 });
     if (blink(1.5)) T(g, input.usingTouch ? '' : 'PRESS ' + (h.slot ? 'Q' : 'ENTER') + ' TO JOIN', x, 16, C.gold, { align: al, weight: 700, scale: 0.85 });
     return;
   }
@@ -216,6 +224,9 @@ function heroPanel(g, h, x, right) {
   slab(g, right ? bx + 110 - 40 : bx, 24, 40, 4, ready ? (blink(2) ? '#fff2a0' : C.gold) : 'rgba(0,0,0,0.55)', 1.2);
   if (!ready) slab(g, right ? bx + 110 - 40 : bx, 24, 40 * (1 - h.spinCool / 2.2), 4, '#7a6a3a', 1.2);
   T(g, 'SPIN', right ? bx + 110 - 44 : bx + 44, 22.6, ready ? C.gold : C.dim, { align: right ? 'right' : 'left', weight: 700, scale: 0.7 });
+  const fx = right ? bx : bx + 64, full = h.meter >= 100;
+  slab(g, fx, 24, 44, 4, 'rgba(0,0,0,0.6)', 1.2); if (h.meter > 3) slab(g, fx, 24, 44 * Math.min(1, h.meter / 100), 4, full ? (blink(6) ? '#ffffff' : '#ff6a3a') : '#b04ad8', 1.2);
+  if (full) T(g, 'FURY!', fx + 22, 21.6, blink(6) ? '#ff6a3a' : '#ffffff', { align: 'center', weight: 700, scale: 0.9 });
   T(g, 'x' + Math.max(0, h.lives), right ? bx - 4 : bx + 114, 22.5, '#ffffff', { align: right ? 'right' : 'left', weight: 700, scale: 0.9 });
   if (h.weapon) T(g, ITEM_DEF[h.weapon].label + (h.weapon === 'drum' ? '' : ' ' + h.wUses), right ? bx + 110 : bx, 30, C.cyan, { align: al, weight: 700, scale: 0.8 });
   if (false) T(g, h.combo + ' HITS', right ? x - 6 : x + 6, 40, C.gold, { align: al, display: true, scale: 1.4 + Math.min(0.6, h.combo * 0.03), stroke: 'rgba(0,0,0,0.7)', strokeW: 1.6 });
@@ -223,6 +234,7 @@ function heroPanel(g, h, x, right) {
   if (h.state === 'dead') { T(g, 'CONTINUE? ' + Math.max(0, Math.ceil(h.contT)), right ? bx + 110 : bx, 32, C.red, { align: al, weight: 700, scale: 1.1 }); T(g, 'PRESS PUNCH', right ? bx + 110 : bx, 42, '#ffffff', { align: al, weight: 700, scale: 0.85 }); }
 }
 function drawHUD(g) {
+  if (view.port) { drawHudPort(g); return; }
   const gm = game, v = SV, tall = v.zf > 1;
   const top = tall ? Math.max(0, v.y - 52) : 0;
   g.save(); g.translate(0, top);
@@ -262,14 +274,15 @@ function renderFrame() {
   if ('imageSmoothingQuality' in g) g.imageSmoothingQuality = 'high';
   g.save();
   g.beginPath(); g.rect(0, 0, W, viewH()); g.clip();
-  if (gm.state === 'boot') drawBoot(g);
+  if (gm.state === 'boot') { if (view.port) uiLayer(g, PK, 0, 0, () => PORT.boot(g)); else drawBoot(g); }
   else {
     drawStreet(g);
     if (['play', 'pause', 'clear', 'intro'].includes(gm.state) || (gm.state === 'options' && gm.optFrom === 'pause')) drawHUD(g);
     g.translate(0, view.dy);
-    MT.s = isTall() ? Math.min(MENU_TALL[gm.state] || 1, (W - 8) / ({ select: 264, howto: 250 }[gm.state] || 1)) : 1;
+    MT.s = isTall() && !view.port ? Math.min(MENU_TALL[gm.state] || 1, (W - 8) / ({ select: 264, howto: 250 }[gm.state] || 1)) : 1;
     g.save(); g.translate(W / 2, H / 2); g.scale(MT.s, MT.s); g.translate(-W / 2, -H / 2);
-    switch (gm.state) {
+    if (view.port && PORT[gm.state]) uiLayer(g, PK, 0, -view.dy, () => PORT[gm.state](g));
+    else switch (gm.state) {
       case 'title': drawTitle(g); break;
       case 'select': drawSelect(g); break;
       case 'scores': drawScores(g); break;
@@ -285,7 +298,7 @@ function renderFrame() {
       default: break;
     }
     g.restore(); MT.s = 1;
-    drawMedalToast(g);
+    if (view.port) uiLayer(g, PK, (W / 2) * (1 - PK), -view.dy + view.st + (gm.state === 'play' ? 118 : 6) - (gm.state === 'play' ? SV.y + 50 - view.dy : 3) * PK, () => drawMedalToast(g)); else drawMedalToast(g);
   }
   if (gm.toast) {
     gm.toast.t += 1 / 60;

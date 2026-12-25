@@ -68,7 +68,7 @@ function drawMedals(g) {
   T(g, medalCount() + ' / ' + MEDALS.length, W - 22, 16, C.gold, { align: 'right', weight: 700 });
   panel(g, 12, 34, W - 24, 142);
   MEDALS.forEach((m, i) => {
-    const x = 22 + (i % 2) * 176, y = 42 + Math.floor(i / 2) * 26, got = !!PROG.ach[m.id];
+    const x = 22 + (i % 2) * 176, y = 40 + Math.floor(i / 2) * 22.4, got = !!PROG.ach[m.id];
     if (got) drawGlow(g, x + 7, y + 8, 10, '#ffd27a', 0.5);
     drawMedalIcon(g, x + 7, y + 8, 1, got);
     T(g, m.name, x + 20, y, got ? C.gold : '#8a7a90', { weight: 700 });
@@ -86,7 +86,7 @@ function drawMedalToast(g) {
   q.t += 1 / 60;
   if (q.t > 2.6) { Q.shift(); return; }
   const k = q.t < 0.25 ? q.t / 0.25 : q.t > 2.3 ? Math.max(0, (2.6 - q.t) / 0.3) : 1;
-  const w = Math.max(96, textWidth(q.name, 0.92, { weight: 700 }) + 34), x = W - 5 - w, y = HUD_H + 23 - (1 - k) * 26;
+  const w = Math.max(96, textWidth(q.name, 0.92, { weight: 700 }) + 34), x = (view.port ? W / 2 + PW / 2 : W) - 5 - w, y = HUD_H + 23 - (1 - k) * 26;
   g.globalAlpha = k;
   panel(g, x, y, w, 19);
   drawMedalIcon(g, x + 11, y + 9.5, 1, true);

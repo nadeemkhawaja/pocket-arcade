@@ -8,7 +8,7 @@ const PAUSE_ITEMS = ['RESUME', 'OPTIONS', 'QUIT TO TITLE'];
 const OPTION_ITEMS = ['MUSIC', 'EFFECTS', 'GLOW FX', 'SCREEN SHAKE', 'FRIENDLY FIRE', 'TOUCH PAD', 'BACK'];
 const HOWTO_PAGES = 3;
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789. ';
-const HERO_ORDER = ['kade', 'suki'];
+const HERO_ORDER = ['kade', 'suki', 'duke'];
 
 function menuMove(n, P) {
   let m = game.menu;
@@ -53,9 +53,9 @@ function updateMenus(dt, I, P) {
       // each player picks with their own keys; the level row belongs to player one
       const two = g.players > 1;
       const P1 = input.pl[0].pressed, P2 = input.pl[1].pressed;
-      const flip = (key) => { settings[key] = HERO_ORDER[(HERO_ORDER.indexOf(settings[key]) + 1) % 2]; chip.sfx('select'); saveSettings(); };
-      if (g.menu === 0 && (P1.left || P1.right)) flip('p1');
-      if (two && (P2.left || P2.right)) flip('p2');
+      const flip = (key, back) => { settings[key] = HERO_ORDER[(HERO_ORDER.indexOf(settings[key]) + (back ? 2 : 1)) % 3]; chip.sfx('select'); saveSettings(); };
+      if (g.menu === 0 && (P1.left || P1.right)) flip('p1', P1.left);
+      if (two && (P2.left || P2.right)) flip('p2', P2.left);
       if (P1.up || P1.down) { g.menu = g.menu ? 0 : 1; chip.sfx('move'); }
       if (g.menu === 1 && (P1.left || P1.right)) { const n = LEVELS.length; settings.level = LEVELS[(LEVELS.indexOf(settings.level) + (P1.right ? 1 : -1) + n) % n]; chip.sfx('move'); saveSettings(); }
       let go = P1.punch || P1.start || P1.jump || (two && (P2.punch || P2.start));

@@ -110,7 +110,7 @@ body.portrait #dpad { bottom: calc(var(--gb) + 40px); }
 }
 
 /* arcade layout: PUNCH and KICK on the bottom row, CHI and JUMP staggered above them */
-#btns { position: absolute; right: var(--gr); bottom: calc(var(--gb) + 6px); width: calc(var(--bk) * 2 + 12px); height: calc(var(--bk) * 1.3 + var(--bj) + 12px); pointer-events: none; }
+#btns { position: absolute; right: var(--gr); bottom: calc(var(--gb) + 6px); width: calc(var(--bk) * 2 + 12px); height: calc(var(--bk) + var(--bs) * 2 + 24px); pointer-events: none; }
 body.portrait #btns { bottom: calc(var(--gb) + 40px); }
 .tbtn {
   position: absolute; border-radius: 50%; border: 0; padding: 0; margin: 0; pointer-events: auto; touch-action: none;
@@ -126,6 +126,9 @@ body.portrait #btns { bottom: calc(var(--gb) + 40px); }
 #bJump { width: var(--bj); height: var(--bj); right: calc((var(--bk) - var(--bj)) / 2); bottom: calc(var(--bk) * 1.3 + 10px); background: radial-gradient(circle at 40% 32%, #6ae0b0, var(--jump) 55%, var(--jump-deep)); }
 #bChi { width: var(--bs); height: var(--bs); left: calc((var(--bk) - var(--bs)) / 2); bottom: calc(var(--bk) + 12px); background: radial-gradient(circle at 40% 32%, #ffe080, var(--chi) 55%, var(--chi-deep)); color: #2a1c00; }
 #bChi b { text-shadow: none; }
+#bDash { width: var(--bs); height: var(--bs); left: calc((var(--bk) - var(--bs)) / 2); bottom: calc(var(--bk) + var(--bs) + 24px); background: radial-gradient(circle at 40% 32%, #cbb6ff, #7a58d0 55%, #41288a); }
+body.menu #touch { visibility: hidden; }
+body.menu #touch * { pointer-events: none !important; }
 
 #tPause {
   position: absolute; pointer-events: auto; touch-action: none;
@@ -163,6 +166,7 @@ body.touch-on:not(.portrait) #tPause { opacity: 0.85; }
       <span id="dpadKnob"></span>
     </div>
     <div id="btns">
+      <button class="tbtn tctl" type="button" data-k="dash" id="bDash"><b>D</b><small>DASH</small></button>
       <button class="tbtn tctl" type="button" data-k="special" id="bChi"><b>C</b><small>CHI</small></button>
       <button class="tbtn tctl" type="button" data-k="jump" id="bJump"><b>J</b><small>JUMP</small></button>
       <button class="tbtn tctl" type="button" data-k="punch" id="bPunch"><b>P</b><small>PUNCH</small></button>
@@ -393,7 +397,8 @@ function textWidth(str, scale, opts) {
 function drawText(g, str, x, y, color, opts) {
   str = String(str);
   if (!(opts && opts.raw)) str = str.toUpperCase();
-  const s = (opts && opts.scale) || 1;
+  let s = (opts && opts.scale) || 1;
+  if (opts && opts.max) { const w = textWidth(str, s, opts); if (w > opts.max) s *= opts.max / w; }
   g.font = fontSpec(s, opts);
   g.textBaseline = 'top';
   g.textAlign = (opts && opts.align) || 'left';
@@ -3916,7 +3921,7 @@ function releaseGrabbers(h, flung) {
 function hurtHero(h, dmg, dir, opt) {
   if (h.dead || h.inv > 0 || game.cheat || h.dashT > 0) return false;
   if (game.invincible) { h.flash = 0.06; sparks(h.x, h.y - 26, 4, '#b9a8ff'); chip.sfx('clang'); h.inv = 0.35; return false; }
-  const d = dmg * game.diff.dmg * (perk('iron') ? 0.67 : 1);
+  const d = dmg * game.diff.dmg * (perk('iron') ? 0.67 : 1) * (h.S.armor || 1);
   h.hp = Math.max(0, h.hp - d);
   styleHit();
   h.flash = 0.12;
@@ -4106,7 +4111,7 @@ function daggerAI(e, dt, dx, adx, toward, h) {
   // keep a throwing distance
   e.face = toward;
   let want = 0;
-  if (adx > 120) want = toward;
+  if (adx > Math.min(120, (seenR() - seenL()) * 0.42)) want = toward;
   else if (adx < 58) want = -toward;
   if (blockedAhead(e, toward, 16) && want === toward) want = 0;
   e.vx = want * e.speed;
@@ -4114,7 +4119,7 @@ function daggerAI(e, dt, dx, adx, toward, h) {
   if (e.vx) e.walkT += dt * e.speed;
   // stay on screen while throwing
   e.x = clamp(e.x, game.camX - 10, game.camX + W + 10);
-  if (e.cd <= 0 && adx < 170 && adx > 40 && e.x > game.camX + 8 && e.x < game.camX + W - 8 && !h.dead) setFoeSt(e, 'aim');
+  if (e.cd <= 0 && adx < 170 && adx > 40 && e.x > seenL() + 6 && e.x < seenR() - 6 && !h.dead) setFoeSt(e, 'aim');
 }
 
 function monkeyAI(e, dt, dx, adx, toward, h) {
@@ -4863,7 +4868,8 @@ function drawPops(g, cx) {
     if (p.t > 0.8 && Math.floor(p.t * 20) % 2) continue;
     const w = textWidth(p.s);
     const sc = p.t < 0.08 ? 1 + (0.08 - p.t) * 5 : 1;
-    g.save(); g.translate(clamp(x, w / 2 + 3, W - w / 2 - 3), Math.max(HUD_H + 3, y)); g.scale(sc, sc);
+    const x0 = seenL() - cx, x1 = seenR() - cx;   // stay inside the part an upright phone shows
+    g.save(); g.translate(x1 - x0 > w + 6 ? clamp(x, x0 + w / 2 + 3, x1 - w / 2 - 3) : (x0 + x1) / 2, Math.max(HUD_H + 3, y)); g.scale(sc, sc);
     T(g, p.s, 0, 0, p.col, { align: 'center', stroke: '#140a10', strokeW: 2, weight: 700 });
     g.restore();
   }
@@ -5216,7 +5222,7 @@ function drawArmsHud(g) {
     g.save(); g.translate(x + 4, y + 2.6); g.rotate(game.t * 2); starShape(g, 0, 0, 3); g.fillStyle = '#c8d6e4'; g.fill(); g.restore();
     T(g, 'x' + h.stars, x + 10, y - 1.2, '#e8eef6', { weight: 700, scale: 0.85 });
   }
-  if (game.invincible) {
+  if (game.invincible && !view.port) {
     const bx = 6, by = HUD_H + 4;
     rrect(g, bx, by, 50, 9, 4.5, 'rgba(70,40,170,0.6)');
     T(g, 'INVINCIBLE', bx + 25, by + 0.6, '#efe8ff', { align: 'center', weight: 700, scale: 0.78 });
@@ -5293,7 +5299,7 @@ function drawMedals(g) {
   T(g, medalCount() + ' / ' + MEDALS.length, W - 22, 16, C.gold, { align: 'right', weight: 700 });
   panel(g, 12, 34, W - 24, 142);
   MEDALS.forEach((m, i) => {
-    const x = 22 + (i % 2) * 176, y = 42 + Math.floor(i / 2) * 26, got = !!PROG.ach[m.id];
+    const x = 22 + (i % 2) * 176, y = 40 + Math.floor(i / 2) * 22.4, got = !!PROG.ach[m.id];
     if (got) drawGlow(g, x + 7, y + 8, 10, '#ffd27a', 0.5);
     drawMedalIcon(g, x + 7, y + 8, 1, got);
     T(g, m.name, x + 20, y, got ? C.gold : '#8a7a90', { weight: 700 });
@@ -5311,7 +5317,7 @@ function drawMedalToast(g) {
   q.t += 1 / 60;
   if (q.t > 2.6) { Q.shift(); return; }
   const k = q.t < 0.25 ? q.t / 0.25 : q.t > 2.3 ? Math.max(0, (2.6 - q.t) / 0.3) : 1;
-  const w = Math.max(96, textWidth(q.name, 0.92, { weight: 700 }) + 34), x = W - 5 - w, y = HUD_H + 23 - (1 - k) * 26;
+  const w = Math.max(96, textWidth(q.name, 0.92, { weight: 700 }) + 34), x = (view.port ? W / 2 + PW / 2 : W) - 5 - w, y = HUD_H + 23 - (1 - k) * 26;
   g.globalAlpha = k;
   panel(g, x, y, w, 19);
   drawMedalIcon(g, x + 11, y + 9.5, 1, true);
@@ -5696,11 +5702,11 @@ function bossDamage(b, dmg, dir, heavy) {
     pop(b.x, b.y - b.D.h - 20, 'ENRAGED!', '#ff5a4a');
     if (b.kind === 'mirror' && !b.clones.length) { bossSt(b, 'blink'); return; }
   }
-  const armored = b.kind === 'ox' ? b.st !== 'stun' : ['charge', 'dash', 'riposte', 'slam', 'vault', 'leap'].includes(b.st);
+  const armored = b.kind === 'ox' ? b.st !== 'stun' : ['charge', 'dash', 'riposte', 'slam', 'vault', 'leap', 'stun', 'art'].includes(b.st);
   if (!armored && (heavy || ['idle', 'walk', 'cast', 'hurt'].includes(b.st))) {
     bossSt(b, 'hurt'); b.vx = dir * (heavy ? 120 : 60); b.cd = Math.max(b.cd, 0.35);
   }
-  if (b.streak >= 3 && b.st !== 'stun' && b.kind !== 'ox') { b.streak = 0; bossEscape(b); }
+  if (b.streak >= 3 && b.st !== 'stun' && b.st !== 'art' && b.kind !== 'ox') { b.streak = 0; bossEscape(b); }
 }
 
 function bossEscape(b) {
@@ -6405,6 +6411,328 @@ function drawStyle(g) {
 
 
 /* ==========================================================================
+   Rites: Bao the bear stylist, standing jars to smash or bowl, a balance
+   meter that staggers guardians, and one signature art for each guardian
+   ========================================================================== */
+
+/* ---- the third fighter ------------------------------------------------------- */
+HERO_STATS.bao = { name: 'BAO', speed: 76, jumpV: 304, punch: 2, kick: 1, chiGain: 0.9, airJumps: 1, quick: 1.12, armor: 0.72, blurb: ['BEAR STYLE', 'HEAVY FISTS, THICK SKIN'] };
+PAL.bao = {
+  skin: '#dba67c', skin2: '#b07a56', hair: '#1c1214', top: '#7a2230', top2: '#5a1822', trim: '#efe0bc', inner: '#efe0bc',
+  pants: '#7a2230', pants2: '#5a1822', shoe: '#1c1418', sash: '#efe0bc', band: '#e8b23a', head: 'knot', style: 'gi',
+  shirtless: true, muscle: 1.3, tape: '#efe6d2'
+};
+CHARS.bao = { pal: PAL.bao, poses: 'hero', k: 1.6 };
+
+const __headBeforeKnot = drawHeadV;
+drawHeadV = function (g, d, hx, hy, nx, ny, tilt, k, expr, ph, seed) {
+  if (d.head !== 'knot') { __headBeforeKnot(g, d, hx, hy, nx, ny, tilt, k, expr, ph, seed); return; }
+  __headBeforeKnot(g, Object.assign({}, d, { head: 'bald' }), hx, hy, nx, ny, tilt, k, expr, ph, seed);
+  const u = k;
+  g.save(); g.translate(hx, hy - 0.25 * k); g.rotate(tilt); g.scale(1.12, 1.12);
+  // top knot tied with a gold cord, over a strip of hair
+  celFill(g, () => { g.beginPath(); g.moveTo(1.5 * u, -2.2 * u); g.quadraticCurveTo(0.4 * u, -3.5 * u, -1.6 * u, -2.7 * u); g.quadraticCurveTo(-2.8 * u, -1.9 * u, -2.7 * u, -0.2 * u); g.quadraticCurveTo(-1.6 * u, -1.6 * u, 1.5 * u, -2.2 * u); g.closePath(); }, -0.8 * u, -2.3 * u, d.hair, d.hairL, d, 0.8 * u);
+  celFill(g, () => { g.beginPath(); g.ellipse(-1.2 * u, -3.9 * u, 1.25 * u, 1.1 * u, -0.3, 0, TAU); }, -1.2 * u, -3.9 * u, d.hair, d.hairL, d, 0.6 * u);
+  if (!d.tint) {
+    line(g, -1.9 * u, -2.95 * u, -0.3 * u, -3.05 * u, 0.5 * u, d.band);
+    // short beard along the jaw
+    celFill(g, () => { g.beginPath(); g.moveTo(2.2 * u, 1.35 * u); g.quadraticCurveTo(2.5 * u, 2.5 * u, 1.2 * u, 3.2 * u); g.quadraticCurveTo(-0.6 * u, 3.2 * u, -1.5 * u, 1.4 * u); g.lineTo(-1.25 * u, 0.3 * u); g.quadraticCurveTo(-0.3 * u, 1.7 * u, 0.9 * u, 1.75 * u); g.quadraticCurveTo(1.6 * u, 1.75 * u, 2.2 * u, 1.35 * u); g.closePath(); }, 0.5 * u, 2.2 * u, d.hair, d.hairL, d, 0.5 * u);
+    line(g, 2.35 * u, 0.85 * u, 1.25 * u, 0.98 * u, 0.42 * u, d.hair);
+  }
+  g.restore();
+};
+
+/* ---- medals ------------------------------------------------------------------- */
+MEDALS.push(
+  { id: 'bowl', name: 'ROLL OUT', desc: 'BOWL OVER 10 ENEMIES WITH JARS' },
+  { id: 'stagger', name: 'OFF BALANCE', desc: 'STAGGER GUARDIANS 5 TIMES' }
+);
+
+/* ---- what the upright phone actually shows ---------------------------------------- */
+function seenL() { return game.camX + (view.zoom > 1.001 ? view.pan : 0); }
+function seenR() { return seenL() + W / Math.max(1, view.zoom); }
+
+/* ---- standing jars ------------------------------------------------------------- */
+function placeJars() {
+  const F = game.F, vents = F.vents || [];
+  const spots = [];
+  for (let p = 330; p < F.len - W - 60; p += 330) spots.push(p + rand(-50, 50));
+  spots.push(F.len - W + 64, F.len - 128);          // two wait in the guardian's arena
+  for (let p of spots) {
+    if (vents.some((v) => Math.abs(v - p) < 34)) p += 56;
+    game.haz.push({ k: 'jar', x: floorX(F, p), y: GROUND_Y, st: 'stand', t: 0, kind: chance(0.5) ? 1 : 0, hitN: 0, rot: 0, dmg: 0 });
+  }
+}
+const __startFloor = startFloor;
+startFloor = function (i) { __startFloor(i); placeJars(); };
+
+function breakJar(z, treasure) {
+  if (z.gone) return;
+  z.gone = true;
+  chip.sfx('shatter');
+  const c = z.kind ? ['#e8eef4', '#2f5fae'] : ['#c0452a', '#f2c94c'];
+  for (let i = 0; i < 14; i++) fxAdd({ k: 'shard', x: z.x + rand(-5, 5), y: z.y - rand(4, 20), vx: rand(-110, 110), vy: rand(-200, -60), t: 0, life: 0.9, col: c[i % 2] });
+  dust(z.x, GROUND_Y, 3);
+  if (!treasure) return;
+  if (chance(0.12)) { const e = spawnFoe('snake', z.x, sgn(game.hero.x - z.x) || 1); e.cd = 0.6; chip.sfx('hiss'); return; }
+  dropItem(pickWeighted({ coin: 5, scroll: 3, bun: game.hero.hp < MAX_HP * 0.5 ? 4 : 1.5, stars: 1 }), z.x, z.y - 10);
+}
+
+function hitJar(z, h) {
+  const D = h.act && ATK[h.act.k];
+  if (D && /ick/.test(D.anim) && !D.air) {
+    // a kick sets it rolling
+    z.st = 'roll'; z.t = 0; z.vx = h.face * 250; z.hitN = 0;
+    chip.sfx('kick'); dust(z.x, GROUND_Y, 3);
+  } else { breakJar(z, true); addScore(100, z.x, z.y - 26, false); grantChi(h, 4); }
+  return true;
+}
+
+function updateJar(z, dt) {
+  for (const s of game.shots) if (s.k === 'wave' && Math.abs(s.x - z.x) < 22) { breakJar(z, true); return; }
+  const b = game.boss;
+  if (b && !b.dead && b.kind === 'ox' && b.st === 'charge' && Math.abs(b.x - z.x) < 16) { breakJar(z, false); return; }
+  if (z.st !== 'roll') return;
+  z.vx = approach(z.vx, 0, 70 * dt);
+  z.x += z.vx * dt; z.rot += (z.vx * dt) / 8;
+  if (Math.random() < 0.3) dust(z.x, GROUND_Y, 1);
+  const dir = sgn(z.vx) || 1;
+  for (const e of game.foes) {
+    if (!foeHittable(e) || Math.abs(e.x - z.x) > 12 || e.y < GROUND_Y - 22) continue;
+    if (e.kind === 'monk') { if (e.st === 'hurt') continue; setFoeSt(e, 'hurt'); e.stun = 1.3; e.vx = dir * 60; pop(e.x, e.y - 52, 'GUARD BREAK!', '#ffd27a'); }
+    else { killFoe(e, dir, 150, true); addScore(e.T.pts + 100, e.x, e.y - e.T.h - 6, true); if (!z.hitN) pop(e.x, e.y - e.T.h - 20, 'BOWLED OVER!', '#ffd27a'); countUp('bowl', 10, 'bowl'); }
+    chip.sfx('smash'); hitSpark(e.x, GROUND_Y - 12, true); game.hitStop = Math.max(game.hitStop || 0, 0.05);
+    if (++z.hitN >= 3) { breakJar(z, true); return; }
+  }
+  if (b && !b.dead && b.hittable() && Math.abs(b.x - z.x) < b.D.w + 7) {
+    hitSpark(b.x, GROUND_Y - 14, true); breakJar(z, false);
+    bossDamage(b, 2, dir, false); addPosture(b, 40); addShake(3);
+    return;
+  }
+  const lo = game.arena ? game.arena.x0 : 8, hi = game.arena ? game.arena.x1 : game.F.len - 8;
+  if (z.t > 1.7 || z.x < lo || z.x > hi) breakJar(z, true);
+}
+
+/* ---- telegraphed drops and fire pillars used by the guardians' arts --------------- */
+const DROP_FX = { fan: ['#d6283d', '#f2c94c'], ember: ['#ff8a2a', '#ffe08a'], shard: ['#c4a7ff', '#eef6ff'] };
+function dropAt(x, art, dmg) {
+  const A = game.arena;
+  game.haz.push({ k: 'drop', art, x: clamp(x, A.x0 + 4, A.x1 - 4), y: HUD_H + 6, st: 'warn', t: 0, dmg: dmg || 4 });
+}
+function updateDrop(z, dt) {
+  if (z.st === 'warn') { if (z.t > 0.75 * game.diff.tele) { z.st = 'fall'; z.t = 0; chip.sfx('fanthrow'); } return; }
+  z.y += 460 * dt;
+  if (z.y >= GROUND_Y) {
+    z.gone = true; sparks(z.x, GROUND_Y - 4, 6, DROP_FX[z.art][0]); dust(z.x, GROUND_Y, 2);
+    if (z.art !== 'fan') chip.sfx(z.art === 'shard' ? 'shatter' : 'thud');
+  }
+}
+function updatePillar(z) {
+  if (z.st === 'warn') { if (z.t > 0.62 * game.diff.tele) { z.st = 'burst'; z.t = 0; chip.sfx('fire'); addShake(2); } }
+  else {
+    if (Math.random() < 0.6) fxAdd({ k: 'flame', x: z.x + rand(-8, 8), y: GROUND_Y - 4, vx: rand(-10, 10), vy: rand(-140, -90), t: 0, life: rand(0.25, 0.45) });
+    if (z.t > 0.42) z.gone = true;
+  }
+}
+
+const __updateHazards = updateHazards;
+updateHazards = function (dt) {
+  // timers advance in the shared loop, which also sweeps away finished pieces
+  for (const z of game.haz) {
+    if (z.gone) continue;
+    if (z.k === 'jar') updateJar(z, dt); else if (z.k === 'drop') updateDrop(z, dt); else if (z.k === 'pillar') updatePillar(z);
+  }
+  __updateHazards(dt);
+};
+const __hazHitBox = hazHitBox;
+hazHitBox = function (z) {
+  if (z.k === 'jar') return z.st === 'stand' ? box(z.x - 8, GROUND_Y - 26, z.x + 8, GROUND_Y) : null;
+  if (z.k === 'drop') return z.st === 'fall' ? box(z.x - 8, z.y - 16, z.x + 8, z.y) : null;
+  return __hazHitBox(z);
+};
+const __hazHurtBox = hazHurtBox;
+hazHurtBox = function (z) {
+  if (z.k === 'drop') return z.st === 'fall' && z.y > GROUND_Y - 70 ? box(z.x - 6, z.y - 14, z.x + 6, z.y) : null;
+  if (z.k === 'pillar') return z.st === 'burst' ? box(z.x - 10, GROUND_Y - 48, z.x + 10, GROUND_Y) : null;
+  return __hazHurtBox(z);
+};
+const __hitHazard = hitHazard;
+hitHazard = function (z, h) {
+  if (z.k === 'jar') return hitJar(z, h);
+  if (z.k === 'drop') {
+    z.gone = true; sparks(z.x, z.y - 8, 8, DROP_FX[z.art][0]); chip.sfx('parry');
+    addScore(200, z.x, z.y - 20, false); grantChi(h, 8); addPosture(game.boss, 6);
+    return true;
+  }
+  return __hitHazard(z, h);
+};
+const __drawHaz = drawHaz;
+drawHaz = function (g, z, cx) {
+  const x = z.x - cx;
+  if (x < -40 || x > W + 40) return;
+  if (z.k === 'jar') {
+    g.globalAlpha = 0.55; g.drawImage(shadowSprite(), x - 12, GROUND_Y - 2.4, 24, 5); g.globalAlpha = 1;
+    if (z.st === 'roll') { g.save(); g.translate(x, GROUND_Y - 9); g.rotate(z.rot); drawVase(g, 0, 11, z.kind, 1.3); g.restore(); }
+    else drawVase(g, x, GROUND_Y + 1, z.kind, 1.42);
+  } else if (z.k === 'drop') {
+    const c = DROP_FX[z.art], p = z.st === 'warn' ? clamp(z.t / (0.75 * game.diff.tele), 0, 1) : 1;
+    g.globalAlpha = 0.35 + 0.5 * p;
+    g.strokeStyle = c[0]; g.lineWidth = 1; g.beginPath(); g.ellipse(x, GROUND_Y, 15 - 6 * p, 3.4 - 1.2 * p, 0, 0, TAU); g.stroke();
+    ellipse(g, x, GROUND_Y, 7 * p, 1.7 * p, 0, rgba(c[0], 0.55));
+    g.globalAlpha = 1;
+    if (z.st !== 'fall') return;
+    drawGlow(g, x, z.y - 7, 15, c[0], 0.75);
+    if (z.art === 'fan') drawFanShot(g, x, z.y - 7, game.t);
+    else if (z.art === 'shard') { poly(g, [x, z.y, x - 4.5, z.y - 11, x - 1, z.y - 18, x + 4, z.y - 10], INK); poly(g, [x, z.y - 1.4, x - 3.4, z.y - 11, x - 0.8, z.y - 16.4, x + 2.9, z.y - 10], c[1]); poly(g, [x, z.y - 1.4, x - 0.8, z.y - 16.4, x + 2.9, z.y - 10], c[0]); }
+    else { flameTongue(g, x, z.y - 4, 7, 20, game.t * 26, 1); disc(g, x, z.y - 6, 5.6, INK); disc(g, x, z.y - 6, 4.8, '#6a2a18'); disc(g, x - 1, z.y - 5, 2.6, c[0]); }
+  } else if (z.k === 'pillar') __drawHaz(g, Object.assign({}, z, { k: 'vent' }), cx);
+  else __drawHaz(g, z, cx);
+};
+
+/* ---- balance: wear a guardian down and it staggers ---------------------------------- */
+const STAGGER_TIME = 2;
+function addPosture(b, n) {
+  if (!b || b.dead || b.st === 'stun' || b.st === 'enter' || b.st === 'vault' || b.st === 'leap') return;
+  b.pos = (b.pos || 0) + n; b.posT = 1.6;
+  if (b.pos < 100) return;
+  b.pos = 0; b.streak = 0; b.clones = []; b.fanOut = false; b.vx = 0;
+  bossSt(b, 'stun');
+  chip.sfx('break'); addShake(5); game.hitStop = 0.12; game.punch = Math.max(game.punch || 0, 0.07);
+  pop(b.x, b.y - b.D.h - 18, 'STAGGERED!', '#ffe27a');
+  if (!game.tutBal) { game.tutBal = true; pop(b.x, b.y - b.D.h - 32, 'STRIKE NOW FOR EXTRA DAMAGE', '#ffffff'); }
+  countUp('stagger', 5, 'stagger');
+}
+const __makeBoss = makeBoss;
+makeBoss = function (kind) {
+  const b = __makeBoss(kind);
+  b.hp = b.max = Math.round(b.max * 1.65);
+  b.pos = 0; b.posT = 0; b.artCD = 0;
+  const shot = b.shotHit, wave = b.waveHit;
+  b.shotHit = (s) => { const r = shot(s); if (r) addPosture(b, s.hero ? 7 : 34); return r; };
+  b.waveHit = (dir) => { wave(dir); addPosture(b, 30); };
+  return b;
+};
+const __bossStrike = bossStrike;
+bossStrike = function (b, ab, A, h) {
+  const before = b.hp, r = __bossStrike(b, ab, A, h);
+  if (r === 'hit' && b.hp < before) addPosture(b, (A.fin ? 16 : 9) * (b.kind === 'ox' ? 0.7 : 1));
+  else if (r === 'block' && b.st === 'guard') addPosture(b, 15);
+  return r;
+};
+const __bossDamage = bossDamage;
+bossDamage = function (b, dmg, dir, heavy) {
+  dmg = b.st === 'stun' && b.kind !== 'ox' ? dmg * 1.5 : b.st === 'art' ? dmg * 0.5 : dmg;
+  // nobody falls before showing their signature art: the first burst stops short of finishing the fight
+  const gate = b.max * 0.42;
+  if (!b.opened && b.hp > gate && b.hp - dmg < gate) dmg = b.hp - gate;
+  __bossDamage(b, dmg, dir, heavy);
+  if (!b.opened && b.hp <= gate + 0.01 && b.st === 'stun') b.t = 99;
+};
+const __bossDie = bossDie;
+bossDie = function (b, dir) {
+  for (const z of game.haz) if (z.k === 'drop' || z.k === 'pillar' || z.k === 'bolt') z.gone = true;
+  __bossDie(b, dir);
+};
+
+/* ---- signature arts ------------------------------------------------------------------ */
+const ARTS = {
+  fan: { name: 'PETAL STORM', dur: 2.7 },
+  spear: { name: 'WAR DRUMS', dur: 3.1 },
+  ox: { name: 'FURNACE QUAKE', dur: 2.3 },
+  mirror: { name: 'SHATTERED GLASS', dur: 2.9 },
+  abbot: { name: 'DRAGON STORM', dur: 2.8 }
+};
+function startArt(b) {
+  bossSt(b, 'art'); bossFace(b); b.vx = 0; b.artN = 0;
+  b.artSide = chance(0.5) ? 1 : -1;
+  chip.sfx('roar'); addShake(3);
+  pop(b.x, b.y - b.D.h - 18, ARTS[b.kind].name, '#ff8a5a');
+}
+/** Runs fn once for every beat that has come due. */
+function artBeats(b, first, gap, count, fn) {
+  while (b.artN < count && b.t >= (first + gap * b.artN) * Math.max(0.9, game.diff.tele * 0.9)) { fn(b.artN); b.artN++; }
+}
+function bossArt(b, h) {
+  const A = game.arena, D = ARTS[b.kind];
+  switch (b.kind) {
+    case 'fan':
+      if (Math.floor(b.t * 6) !== Math.floor((b.t - STEP) * 6)) chip.sfx('whirl');
+      artBeats(b, 0.35, 0.3, 6, (i) => dropAt(i % 2 ? h.x + b.artSide * (i * 13) : h.x + rand(-8, 8), 'fan'));
+      break;
+    case 'spear':
+      artBeats(b, 0.65, 0.78, 3, (i) => {
+        chip.sfx('slam'); addShake(5); b.beatT = b.t; dust(b.x, b.y, 6);
+        for (const s of [-1, 1]) game.shots.push({ k: 'shock', x: b.x + s * 14, y: GROUND_Y, vx: s * 165, vy: 0, foe: true, dmg: 4, t: 0, life: 2, pierce: true });
+        if (i < 2) spawnVase(clamp(h.x + rand(-50, 50), A.x0 + 6, A.x1 - 6));
+      });
+      break;
+    case 'ox':
+      artBeats(b, 0.7, 0.24, 6, (i) => {
+        if (!i) { chip.sfx('slam'); addShake(8); dust(b.x + b.face * 20, b.y, 10); }
+        const x = b.x + b.face * (40 + i * 46);
+        if (x > A.x0 && x < A.x1) game.haz.push({ k: 'pillar', x, st: 'warn', t: 0, dmg: 5, knock: true });
+        if (i > 3) dropAt(h.x + rand(-30, 30), 'ember');
+      });
+      break;
+    case 'mirror':
+      artBeats(b, 0.35, 0.25, 8, (i) => dropAt(i % 3 === 0 ? h.x : lerp(A.x0 + 10, A.x1 - 10, ((i * 5 + (b.artSide > 0 ? 2 : 0)) % 8) / 7), 'shard'));
+      break;
+    case 'abbot':
+      artBeats(b, 0.4, 0.26, 6, (i) => {
+        const f = (i + 0.5) / 6, x = b.artSide > 0 ? lerp(A.x0, A.x1, f) : lerp(A.x1, A.x0, f);
+        game.haz.push({ k: 'bolt', x, st: 'warn', t: 0, dmg: 6, knock: true }); chip.sfx('crackle');
+      });
+      break;
+    default: break;
+  }
+  if (b.t > D.dur * Math.max(0.9, game.diff.tele * 0.9)) { bossSt(b, 'idle'); b.cd = rand(0.6, 1); b.artCD = (b.last ? 6 : 9) + rand(0, 3); }
+}
+const __bossUpdate = bossUpdate;
+bossUpdate = function (b, dt) {
+  const h = game.hero;
+  b.posT -= dt;
+  if (b.posT <= 0) b.pos = Math.max(0, (b.pos || 0) - 7 * dt);
+  const own = b.st === 'art' || (b.st === 'stun' && b.kind !== 'ox');
+  if (!own || h.dead || b.dead) {
+    __bossUpdate(b, dt);
+    if (b.dead || h.dead || !b.phase2) return;
+    if (b.kind === 'abbot' && !b.last && b.hp < b.max * 0.25) { b.last = true; b.artCD = 0; pop(b.x, b.y - 70, 'LAST STAND!', '#ff5a4a'); chip.sfx('roar'); }
+    // crossing half health always opens with the signature art
+    if (!b.opened && b.y >= GROUND_Y && !b.clones.length && !b.fanOut && !['enter', 'stun', 'vault', 'leap', 'charge', 'dash', 'slam', 'art'].includes(b.st)) { b.opened = true; startArt(b); return; }
+    b.artCD -= dt;
+    if (b.st === 'idle' && b.artCD <= 0 && b.y >= GROUND_Y && !b.clones.length && !b.fanOut) startArt(b);
+    return;
+  }
+  b.t += dt; b.flash = Math.max(0, b.flash - dt); b.streakT -= dt; b.aura = Math.max(0, b.aura - dt); b.cd -= dt;
+  if (b.st === 'art') { b.vx = 0; bossArt(b, h); }
+  else {
+    if (b.y < GROUND_Y) bossPhys(b, dt);
+    b.vx = 0;
+    if (b.t > STAGGER_TIME) { bossSt(b, 'idle'); b.cd = 0.5; }
+  }
+  bossClamp(b);
+};
+const __bossPose = bossPose;
+bossPose = function (b) {
+  if (b.st === 'stun' && b.kind !== 'ox') return ['hurt', 0];
+  if (b.st !== 'art') return __bossPose(b);
+  switch (b.kind) {
+    case 'fan': return ['spin', game.t * 14];
+    case 'spear': return b.beatT !== undefined && b.t - b.beatT < 0.3 && b.t >= b.beatT ? ['thrustLow', 1] : ['spin', b.t * 12];
+    case 'ox': return b.artN ? ['slam', 1] : ['raise', 0];
+    case 'mirror': return ['cast', 1];
+    case 'abbot': return ['breath', 0];
+    default: return ['idle', 0];
+  }
+};
+const __bossDraw = bossDraw;
+bossDraw = function (b, g, cx, refl) {
+  if (!refl && b.st === 'art') { drawGlow(g, b.x - cx, b.y - b.D.h / 2, 46, b.kind === 'abbot' ? '#a060ff' : '#ff6a3a', 0.6 + 0.25 * Math.sin(game.t * 14)); }
+  __bossDraw(b, g, cx, refl);
+  if (!refl && b.st === 'stun' && b.kind !== 'ox') drawDizzy(g, b.x - cx, b.y - b.D.h - 6);
+};
+
+/* ==========================================================================
    Game state: flow, floor runtime, spawning, boss arena, scoring
    ========================================================================== */
 
@@ -6451,7 +6779,7 @@ function setState(s) {
 function newGame(demo) {
   game.demo = !!demo;
   chip.mute = game.demo;
-  game.fighter = demo ? pick(['tao', 'lian']) : settings.fighter;
+  game.fighter = demo ? pick(FIGHTERS) : settings.fighter;
   game.diff = DIFFS[demo ? 'master' : settings.level] || DIFFS.disciple;
   game.invincible = !demo && !!settings.invincible;
   game.gifts = {};
@@ -6917,7 +7245,7 @@ function botInput(dt) {
   }
   for (const z of game.haz) {
     if (z.k === 'vent' && z.st !== 'idle' && Math.abs(z.x - (h.x + dir * 18)) < 26) dir = 0;
-    if (z.k === 'bolt' && z.st === 'warn' && Math.abs(z.x - h.x) < 18) dir = -sgn(z.x - h.x) || -F.dir;
+    if ((z.k === 'bolt' || z.k === 'drop' || z.k === 'pillar') && z.st !== 'strike' && Math.abs(z.x - h.x) < 18) dir = -sgn(z.x - h.x) || -F.dir;
   }
   // nearest foe in reach
   let near = null, nd = 1e9;
@@ -7003,7 +7331,7 @@ const TITLE_ITEMS = ['START GAME', 'HOW TO PLAY', 'HIGH SCORES', 'MEDALS', 'OPTI
 const OPTION_ITEMS = ['MUSIC', 'EFFECTS', 'GLOW FX', 'SCREEN SHAKE', '3D VIEW', 'TOUCH PAD', 'BACK'];
 const PAUSE_ITEMS = ['RESUME', 'RESTART FLOOR', 'OPTIONS', 'QUIT GAME'];
 const HOWTO_PAGES = 4;
-const FIGHTERS = ['tao', 'lian'];
+const FIGHTERS = ['tao', 'lian', 'bao'];
 const LEVELS = ['novice', 'disciple', 'master', 'grandmaster'];
 
 function menuMove(n, P) {
@@ -7048,7 +7376,7 @@ function updateMenus(dt, I, P) {
     case 'select': {
       menuMove(4, P);
       const d = P.left ? -1 : P.right ? 1 : 0;
-      if (d && game.menu === 0) { settings.fighter = FIGHTERS[(FIGHTERS.indexOf(settings.fighter) + 1) % 2]; chip.sfx('select'); saveSettings(); }
+      if (d && game.menu === 0) { settings.fighter = FIGHTERS[(FIGHTERS.indexOf(settings.fighter) + d + FIGHTERS.length) % FIGHTERS.length]; chip.sfx('select'); saveSettings(); }
       if (d && game.menu === 1) { const n = LEVELS.length; settings.level = LEVELS[(Math.max(0, LEVELS.indexOf(settings.level)) + d + n) % n]; chip.sfx('move'); saveSettings(); }
       if (d && game.menu === 3) { const n = Math.min(PROG.reached, FLOORS.length - 1) + 1; settings.floor = (startFloorPick() + d + n) % n; chip.sfx('move'); saveSettings(); }
       if (d && game.menu === 2) { settings.invincible = !settings.invincible; chip.sfx(settings.invincible ? 'chime' : 'move'); saveSettings(); }
@@ -7059,6 +7387,7 @@ function updateMenus(dt, I, P) {
         if (hit.fighter) { settings.fighter = hit.fighter; game.menu = 0; chip.sfx('move'); saveSettings(); }
         else if (hit.level) { settings.level = hit.level; game.menu = 1; chip.sfx('move'); saveSettings(); }
         else if (hit.inv) { settings.invincible = !settings.invincible; game.menu = 2; chip.sfx(settings.invincible ? 'chime' : 'move'); saveSettings(); }
+        else if (hit.floor) { const n = Math.min(PROG.reached, FLOORS.length - 1) + 1; settings.floor = (startFloorPick() + hit.floor + n) % n; game.menu = 3; chip.sfx('move'); saveSettings(); }
         else if (hit.go) go = true;
         else if (hit.back) { setState('title'); chip.sfx('move'); break; }
       }
@@ -7379,14 +7708,16 @@ function clearStepInput() { input.tap = null; input.typed = []; input.backspace 
    in world units under one transform (crisp at any resolution).
    ========================================================================== */
 
-const view = { scale: 2, ox: 0, oy: 0, zoom: 1, dy: 0, pan: 0 };
+const view = { scale: 2, ox: 0, oy: 0, zoom: 1, dy: 0, pan: 0, py: 0, port: false, top: 0, full: 216, st: 0, sb: 0 };
 
 const C = {
   ink: '#ffffff', dim: '#a89aa8', red: '#e8392a', gold: '#ffd27a', cyan: '#9fe8ff', green: '#5ee08a', jade: '#5ef0c0', shadow: 'rgba(0,0,0,0.7)',
   lacquer: '#1a0a10', gold2: '#d9a43a', goldLo: '#7a4c10'
 };
 
-function hitArea(x0, y0, x1, y1, data) { game.hits.push(Object.assign({ x0, y0, x1, y1 }, data)); }
+function hitArea(x0, y0, x1, y1, data) {
+  if (UI) { x0 = x0 * UI.s + UI.ox; x1 = x1 * UI.s + UI.ox; y0 = y0 * UI.s + UI.oy; y1 = y1 * UI.s + UI.oy; }
+  game.hits.push(Object.assign({ x0, y0, x1, y1 }, data)); }
 function T(g, s, x, y, col, o) { return drawText(g, s, x, y, col || C.ink, Object.assign({ shadow: C.shadow }, o || {})); }
 function blink(rate) { return Math.floor(game.t * (rate || 2)) % 2 === 0; }
 function pad7(n) { return String(Math.max(0, Math.floor(n))).padStart(7, '0'); }
@@ -7409,6 +7740,7 @@ function menuBar(g, x, y, w, h, on) {
 }
 function bigTitle(g, s, x, y, scale, opts) {
   const o = opts || {};
+  if (o.max) { MEASURE.font = '900 ' + 8.4 * scale + 'px ' + FONT_DISPLAY; const w = MEASURE.measureText(s).width; if (w > o.max) scale *= o.max / w; }
   g.font = (o.weight || 900) + ' ' + 8.4 * scale + 'px ' + FONT_DISPLAY;
   g.textBaseline = 'top'; g.textAlign = o.align || 'center';
   g.lineJoin = 'round';
@@ -7518,7 +7850,7 @@ function drawWorldInner(g) {
   if (!DBG.noLights) { drawLanterns(g, L, cx); drawLights(g, L, cx); }
   drawDoor(g, F, cx);
   if (F.reflect) drawReflections(g, cx);
-  for (const z of game.haz) if (z.k === 'vent') drawHaz(g, z, cx);
+  for (const z of game.haz) if (z.k === 'vent' || z.k === 'jar') drawHaz(g, z, cx);
   drawMaster(g, F, cx);
   const h = game.hero, b = game.boss;
   for (const e of game.foes) if (foeAlive(e) && e.kind !== 'snake') drawShadow(g, e.x, e.y, e.kind === 'monkey' ? 6 : 9, cx);
@@ -7529,7 +7861,7 @@ function drawWorldInner(g) {
   if (!DBG.noFoes) for (const e of game.foes) if (e.st !== 'dead') drawFoe(g, e, cx);
   if (b) b.draw(g, cx);
   if (h && !game.hideHero) drawHero(g, h, cx);
-  for (const z of game.haz) if (z.k !== 'vent') drawHaz(g, z, cx);
+  for (const z of game.haz) if (z.k !== 'vent' && z.k !== 'jar') drawHaz(g, z, cx);
   for (const s of game.shots) drawShot(g, s, cx);
   drawFx(g, cx);
   if (!game.arena) {
@@ -7581,6 +7913,12 @@ function drawWeather(g) {
 /* ---- HUD --------------------------------------------------------------------------- */
 function hpColor(f) { return f > 0.5 ? ['#7af0a0', '#2aa860'] : f > 0.25 ? ['#ffe08a', '#d89a20'] : ['#ff8a7a', '#c02a20']; }
 
+/** How close the guardian is to losing its balance. */
+function balanceBar(g, b, x, y, w, h) {
+  const st = b.st === 'stun', p = st ? 1 - clamp(b.t / STAGGER_TIME, 0, 1) : clamp((b.pos || 0) / 100, 0, 1);
+  rrect(g, x, y, w, h, h / 2, 'rgba(0,0,0,0.7)');
+  if (p > 0.02) rrect(g, x, y, w * p, h, h / 2, st ? (blink(8) ? '#ffffff' : '#ffe27a') : p > 0.7 ? '#ffe27a' : '#d9a43a');
+}
 function drawHUDInner(g) {
   g.fillStyle = lgrad(g, 0, 0, 0, HUD_H + 2, [[0, '#14070d'], [0.8, 'rgba(20,7,13,0.95)'], [1, 'rgba(20,7,13,0.5)']]);
   g.fillRect(0, 0, W, HUD_H + 2);
@@ -7647,6 +7985,7 @@ function drawHUDInner(g) {
     rrect(g, bx, 21.5, bw, 5.5, 2, '#08040a');
     if (p > 0) { roundRectPath(g, bx + 0.8, 22.2, (bw - 1.6) * p, 4, 1.6); g.fillStyle = lgrad(g, 0, 22, 0, 26, [[0, '#ff8a6a'], [1, p < 0.3 ? '#a01010' : '#c02a20']]); g.fill(); }
     rect(g, bx + bw / 2, 21.5, 0.5, 5.5, 'rgba(255,220,160,0.6)');
+    balanceBar(g, b, bx, 27.6, bw, 1.6);
   } else if (game.state === 'play' || game.state === 'pause') {
     T(g, 'GUARDIAN', W - 3, 13.5, '#6a5460', { align: 'right', scale: 0.7 });
     T(g, BOSS_DEFS[game.F.boss].name, W - 3, 20.5, '#8a7480', { align: 'right', scale: 0.8, weight: 700 });
@@ -7669,7 +8008,8 @@ function drawGong(g, x, y, r, t) {
   if (t < 1.3) { g.globalAlpha = 0.6 * (1 - t / 1.3); ring(g, x, y, r + 2 + t * 30, 0.8, '#ffe8a0'); ring(g, x, y, r + t * 16, 0.6, '#ffe8a0'); g.globalAlpha = 1; }
 }
 
-function drawBanners(g) {
+function drawBanners(g) { uiCrop(g, () => drawBannersInner(g)); }
+function drawBannersInner(g) {
   const S = game.bossSeq;
   if (game.state === 'play' && S && S.st === 'gong' && S.t > 0.15) {
     const p = Math.min(1, (S.t - 0.15) / 0.3), y = 74;
@@ -7677,7 +8017,7 @@ function drawBanners(g) {
     g.fillRect(0, y, W, 46);
     g.fillStyle = lgrad(g, 0, 0, W, 0, [[0, 'rgba(255,224,138,0)'], [0.5, '#ffe08a'], [1, 'rgba(255,224,138,0)']]);
     g.fillRect(W / 2 - (W / 2) * p, y, W * p, 1); g.fillRect(W / 2 - (W / 2) * p, y + 45, W * p, 1);
-    drawGong(g, 44, y + 24, 14, S.t);
+    drawGong(g, view.port ? 100 : 44, y + 24, view.port ? 11 : 14, S.t);
     const D = BOSS_DEFS[game.F.boss];
     g.save(); g.globalAlpha = p;
     bigTitle(g, D.name, W / 2 + 18 - (1 - p) * 60, y + 7, 2.1);
@@ -7823,9 +8163,9 @@ function drawSelect(g) {
   drawTitleBackdrop(g, 0.78);
   bigTitle(g, 'CHOOSE YOUR FIGHTER', W / 2, 6, 1.7);
   FIGHTERS.forEach((f, i) => {
-    const sel = settings.fighter === f, x0 = 46 + i * 152, y0 = 24, w = 140, hgt = 80;
+    const sel = settings.fighter === f, x0 = 18 + i * 118, y0 = 24, w = 112, hgt = 80;
     panel(g, x0, y0, w, hgt, sel ? { border: game.menu === 0 && blink(3) ? '#ffe08a' : undefined, lw: 1.1 } : { border: '#4a3040' });
-    if (sel) { drawGlow(g, x0 + 50, y0 + 64, 50, '#ff6a3a', 0.35); }
+    if (sel) { drawGlow(g, x0 + 42, y0 + 64, 50, '#ff6a3a', 0.35); }
     const S = HERO_STATS[f];
     const ph = (game.t * 1.1) % 2;
     const anim = sel ? (ph < 1 ? 'punch' : 'kick') : 'idle';
@@ -7833,19 +8173,19 @@ function drawSelect(g) {
     g.save(); g.beginPath(); g.rect(x0 + 1, y0 + 1, w - 2, hgt - 2); g.clip();
     rect(g, x0 + 1, y0 + 68, w - 2, 11, 'rgba(0,0,0,0.25)');
     g.globalAlpha = sel ? 1 : 0.55;
-    g.translate(x0 + 50, y0 + 75); g.scale(1.62, 1.62);
+    g.translate(x0 + 42, y0 + 75); g.scale(1.55, 1.55);
     g.globalAlpha = 0.5; g.drawImage(shadowSprite(), -14, -2.4, 28, 5); g.globalAlpha = sel ? 1 : 0.55;
     drawSprite(g, f, anim, fr, 1, 0, 0);
     g.restore(); g.globalAlpha = 1;
     bigTitle(g, S.name, x0 + w - 6, y0 + 5, 1.6, { align: 'right', fill: sel ? undefined : '#8a7a80', stroke: sel ? undefined : '#2a1a20' });
     T(g, S.blurb[0], x0 + w / 2, y0 + hgt + 3, sel ? C.gold : '#7a6a70', { align: 'center', weight: 700 });
-    T(g, S.blurb[1], x0 + w / 2, y0 + hgt + 12, sel ? C.cyan : '#6a6a7a', { align: 'center' });
+    T(g, S.blurb[1], x0 + w / 2, y0 + hgt + 12, sel ? C.cyan : '#6a6a7a', { align: 'center', max: w });
     hitArea(x0, y0, x0 + w, y0 + hgt + 20, { fighter: f });
   });
   if (game.menu === 0 && !input.usingTouch) {
     const nx = Math.sin(game.t * 6) * 1.5;
-    T(g, '<', 38 - nx, 58, C.gold, { align: 'center', weight: 700, scale: 1.8 });
-    T(g, '>', W - 38 + nx, 58, C.gold, { align: 'center', weight: 700, scale: 1.8 });
+    T(g, '<', 9 - nx, 58, C.gold, { align: 'center', weight: 700, scale: 1.8 });
+    T(g, '>', W - 9 + nx, 58, C.gold, { align: 'center', weight: 700, scale: 1.8 });
   }
   const y = 141;
   T(g, 'LEVEL', 22, y, game.menu === 1 ? C.ink : C.dim, { weight: 700 });
@@ -7939,7 +8279,8 @@ function drawHowTo(g) {
     L('HITS FILL YOUR CHI. WHEN IT IS FULL, PRESS CHI FOR THE', 24, 108, C.gold);
     L('DRAGON WAVE: IT CLEARS THE HALL AND WOUNDS GUARDIANS.', 24, 120, C.gold);
     L('QUICK KNOCKOUTS BUILD A CHAIN BONUS.', 24, 136);
-    L('GUARDIANS BLOCK WHILE THEY WAIT: STRIKE AFTER THEIR ATTACKS.', 24, 150);
+    L('KEEP HITTING A GUARDIAN, EVEN ITS GUARD, TO STAGGER IT.', 24, 150, C.gold);
+    L('SMASH JARS FOR TREASURE, OR KICK THEM TO BOWL FOES OVER.', 24, 164);
   } else {
     L('SURVIVAL', 24, 33, C.cyan, { weight: 700, scale: 1.1 });
     L('THUGS GRAB AND SQUEEZE: MASH LEFT AND RIGHT TO BREAK FREE.', 24, 50);
@@ -8090,7 +8431,7 @@ function drawEntry(g) {
   T(g, input.usingTouch ? 'TAP THE ARROWS, THEN OK' : 'TYPE, OR UP/DOWN THEN PUNCH', W / 2, 164, '#9a8aa0', { align: 'center' });
 }
 
-function drawEnding(g) {
+function drawEndingArt(g) {
   g.fillStyle = lgrad(g, 0, 0, 0, H, [[0, '#2a2a6a'], [0.4, '#8a4a8a'], [0.7, '#f08a6a'], [1, '#ffe0a0']]); g.fillRect(0, 0, W, H);
   const sunY = 150 - Math.min(44, game.stateT * 3);
   drawGlow(g, 300, sunY, 80, '#fff0c0', 0.8);
@@ -8109,6 +8450,9 @@ function drawEnding(g) {
     const y = ((i * 41 + game.t * (9 + (i % 3) * 4)) % (H + 10)) - 5;
     g.save(); g.translate(x, y); g.rotate(game.t * 2 + i); ellipse(g, 0, 0, 1.5, 0.7, 0, i % 2 ? '#ffd0dc' : '#ff9ab8'); g.restore();
   }
+}
+function drawEnding(g) {
+  drawEndingArt(g);
   g.fillStyle = 'rgba(20,8,24,0.35)'; g.fillRect(0, 0, W, 140);
   const y0 = H + 10 - game.endScroll;
   const vis = (y) => y > 8 && y < 136;
@@ -8126,7 +8470,7 @@ function drawEnding(g) {
 /* ---- frame ------------------------------------------------------------------------------ */
 /** Rebuild cached paintings when the screen scale changes enough to matter. */
 function ensureArtScale() {
-  const want = clamp(view.scale * view.zoom, 1, 4);
+  const want = clamp(view.scale * view.zoom, 1, QUALITY.level ? 3 : 4.4);
   if (Math.abs(want - RS) <= RS * 0.12) return;
   RS = Math.round(want * 100) / 100;
   for (const k in ART_CACHE) delete ART_CACHE[k];
@@ -8144,10 +8488,11 @@ function renderFrame() {
   g.imageSmoothingEnabled = true;
   if ('imageSmoothingQuality' in g) g.imageSmoothingQuality = 'low';
   g.save();
-  g.beginPath(); g.rect(0, 0, W, H * view.zoom); g.clip();
+  g.beginPath(); if (view.port) g.rect(0, -view.top, W, view.full); else g.rect(0, 0, W, H * view.zoom); g.clip();
   // menus sit centred in a zoomed (upright phone) picture; the world and HUD undo this shift themselves
   g.translate(0, view.dy);
-  switch (game.state) {
+  if (view.port && PORT[game.state]) uiPort(g);
+  else switch (game.state) {
     case 'boot': drawBoot(g); break;
     case 'title': drawTitle(g); break;
     case 'select': drawSelect(g); break;
@@ -8167,30 +8512,37 @@ function renderFrame() {
     default: break;
   }
   if (game.fadeT > 0) { g.globalAlpha = Math.min(1, game.fadeT / 0.22); rect(g, 0, -H, W, H * 3, '#000000'); g.globalAlpha = 1; }
+  uiCrop(g, () => drawToasts(g));
+  g.restore();
+  apply3D(cv);
+}
+function drawToasts(g) {
   drawMedalToast(g);
   if (game.toast) {
     game.toast.t += 1 / 60;
     if (game.toast.t > 1.6) game.toast = null;
     else { const w = textWidth(game.toast.s) + 14; rrect(g, W / 2 - w / 2, H - 22, w, 13, 6.5, 'rgba(14,6,12,0.88)'); T(g, game.toast.s, W / 2, H - 19.6, C.gold, { align: 'center', weight: 700 }); }
   }
-  g.restore();
-  apply3D(cv);
 }
 
 /** The world: zoomed and panned on upright phones, and pushed in briefly on big hits. */
 function drawWorld(g) {
   const p = settings.shake && game.state === 'play' ? game.punch || 0 : 0;
   const z = view.zoom * (1 + p);
-  if (z <= 1.001) { view.pan = 0; drawWorldInner(g); return; }
+  if (z <= 1.001) { view.pan = 0; view.py = 0; drawWorldInner(g); return; }
   const h = game.hero, wv = W / z, hv = H / (1 + p);
   let want = (W - wv) / 2, py = 0;
   if (h) {
     const hx = h.x - game.camX;
     want = view.zoom > 1.001 ? hx - wv * (h.face >= 0 ? 0.42 : 0.58) : hx - wv / 2;
     py = clamp(h.y - 24 - hv * 0.62, 0, H - hv);
+    // keep the guardian in the upright picture along with the fighter
+    const b = game.boss;
+    if (view.port && b && !b.dead && game.bossSeq) want = clamp((hx + b.x - game.camX) / 2 - wv / 2, hx - wv + 30, hx - 30);
   }
   want = clamp(want, 0, W - wv);
   view.pan = view.zoom <= 1.001 || Math.abs(want - view.pan) > wv ? want : view.pan + (want - view.pan) * 0.07;
+  view.py = py;
   g.save();
   g.translate(0, -view.dy); g.scale(z, z); g.translate(-view.pan, -py);
   g.beginPath(); g.rect(view.pan, py, wv, hv); g.clip();
@@ -8199,9 +8551,394 @@ function drawWorld(g) {
 }
 function drawHUD(g) {
   g.save(); g.translate(0, -view.dy);
+  if (view.port) { drawHudPort(g); g.restore(); return; }
   drawHUDInner(g);
   drawStyle(g);
   g.restore();
+}
+
+/* ==========================================================================
+   Upright phones: full-height screens and a large score bar, laid out 216
+   units wide so type is nearly twice the size of the shrunken wide screens
+   ========================================================================== */
+
+const PW = 216, PK = W / PW, HUD_P = 45;
+const MENU_STATES = new Set(['boot', 'title', 'select', 'perk', 'scores', 'howto', 'medals', 'options', 'pause', 'entry', 'intro', 'clear', 'ending', 'continue', 'gameover']);
+/** Maps layout units to tap coordinates while a scaled layer is being drawn. */
+let UI = null;
+
+function portH() { return view.full / PK; }
+function safeTop() { return view.st / PK; }
+function safeBot() { return view.sb / PK; }
+function uiLayer(g, s, ox, oy, fn) {
+  const keep = UI; UI = { s, ox, oy };
+  g.save(); g.translate(ox, oy); g.scale(s, s);
+  fn();
+  g.restore(); UI = keep;
+}
+/** Wide-screen overlays (FIGHT, medals) enlarged around the middle of the upright picture. */
+function uiCrop(g, fn) { if (view.port) uiLayer(g, PK, (W / 2) * (1 - PK), (H / 2) * (1 - PK), fn); else fn(); }
+/** The whole upright screen. Screens opened over a fight keep the hall visible behind them. */
+function uiPort(g) {
+  const st = game.state;
+  if (st === 'pause' || (st === 'options' && game.optFrom === 'pause') || st === 'clear' || st === 'continue' || st === 'gameover') { drawWorld(g); drawHUD(g); }
+  uiLayer(g, PK, 0, -view.dy - view.top, () => PORT[st](g));
+}
+
+function portBackdrop(g, dim) {
+  const ph = portH(), s = ph / H;
+  // the wide painting fills the height; the crop keeps the pagoda in view
+  g.save(); g.beginPath(); g.rect(0, 0, PW, ph); g.clip();
+  g.scale(s, s); g.translate(-(W - PW / s) + 14, 0);
+  const keep = UI; UI = null; drawTitleBackdrop(g, 0.05); UI = keep;
+  g.restore();
+  g.fillStyle = lgrad(g, 0, 0, 0, ph, [[0, 'rgba(10,4,14,' + dim * 0.75 + ')'], [0.4, 'rgba(10,4,14,' + dim * 0.5 + ')'], [1, 'rgba(10,4,14,' + Math.min(0.96, dim * 1.2) + ')']]);
+  g.fillRect(0, 0, PW, ph);
+}
+function wrapText(s, scale, max, o) {
+  const out = []; let cur = '';
+  for (const w of s.split(' ')) { const t = cur ? cur + ' ' + w : w; if (cur && textWidth(t, scale, o) > max) { out.push(cur); cur = w; } else cur = t; }
+  if (cur) out.push(cur);
+  return out;
+}
+function para(g, s, x, y, max, col, o) {
+  o = Object.assign({ scale: 1 }, o || {});
+  for (const l of wrapText(s, o.scale, max, o)) { T(g, l, x, y, col, o); y += 10.4 * o.scale; }
+  return y;
+}
+function portButton(g, x, y, w, h, label, sel, o) {
+  o = o || {};
+  g.fillStyle = sel ? lgrad(g, 0, y, 0, y + h, [[0, '#d8402e'], [0.5, '#a82420'], [1, '#6a1010']]) : lgrad(g, 0, y, 0, y + h, [[0, 'rgba(64,28,40,0.94)'], [1, 'rgba(26,10,18,0.95)']]);
+  roundRectPath(g, x, y, w, h, 4); g.fill();
+  g.strokeStyle = sel ? '#ffd27a' : 'rgba(216,176,74,0.55)'; g.lineWidth = sel ? 1 : 0.5; g.stroke();
+  rrect(g, x + 2, y + 1, w - 4, 0.7, 0.3, sel ? 'rgba(255,240,200,0.5)' : 'rgba(255,240,200,0.14)');
+  const s = o.scale || 1.3;
+  T(g, label, x + w / 2, y + h / 2 - 4.1 * s, sel ? '#ffffff' : '#eadcd0', { align: 'center', scale: s, weight: 700, max: w - 8 });
+  if (o.hit) hitArea(x, y, x + w, y + h, o.hit);
+}
+function portHead(g, s, back) {
+  const y = safeTop() + 12;
+  bigTitle(g, s, PW / 2, y, 2.4, { max: 146 });
+  if (back) { T(g, '<', 14, y + 1, C.gold, { scale: 2, weight: 700, raw: true }); hitArea(0, y - 12, 38, y + 32, back); }
+  return y + 32;
+}
+function portFoot(g, s) { T(g, s, PW / 2, portH() - safeBot() - 18, blink(1.4) ? C.ink : C.dim, { align: 'center', scale: 1.1, weight: 700 }); }
+function portRow(g, i, y, name, val, step, lo, hi) {
+  const sel = game.menu === i, h = step - 4;
+  panel(g, 14, y, PW - 28, h, sel ? { r: 4, border: '#ffd27a', top: 'rgba(130,28,26,0.94)', bot: 'rgba(66,12,14,0.95)' } : { r: 4, border: 'rgba(216,176,74,0.45)' });
+  T(g, name, 22, y + h / 2 - 4.8, sel ? '#ffffff' : '#eadcd0', { scale: 1.15, weight: 700 });
+  const cy = y + h / 2, ac = sel ? C.gold : '#a8823a';
+  poly(g, [94, cy, 100, cy - 5, 100, cy + 5], ac); poly(g, [PW - 20, cy, PW - 26, cy - 5, PW - 26, cy + 5], ac);
+  if (typeof val === 'number') { const v = Math.round(val * 10); for (let k = 0; k < 10; k++) rrect(g, 107 + k * 7.8, cy - 5, 5.8, 10, 1, k < v ? C.gold : '#3a2630'); }
+  else T(g, val, 145, cy - 4.8, sel ? C.gold : C.ink, { align: 'center', scale: 1.15, weight: 700, max: 82 });
+  hitArea(14, y, 114, y + h, lo || { i, dir: -1 }); hitArea(114, y, PW - 14, y + h, hi || { i, dir: 1 });
+}
+function portLogo(g, y) {
+  bigTitle(g, 'DRAGON', PW / 2, y, 5, { max: 180 });
+  bigTitle(g, 'PAGODA', PW / 2, y + 40, 5, { max: 180 });
+  g.fillStyle = lgrad(g, 20, 0, 196, 0, [[0, 'rgba(217,164,58,0)'], [0.5, '#ffe08a'], [1, 'rgba(217,164,58,0)']]); g.fillRect(20, y + 85, 176, 1.1);
+}
+function portFighter(g, kind, x, y, s, anim, fr) {
+  drawGlow(g, x, y - 20 * s, 26 * s, '#ff8a4a', 0.4);
+  g.save(); g.translate(x, y); g.scale(s, s);
+  g.globalAlpha = 0.6; g.drawImage(shadowSprite(), -14, -2.4, 28, 5); g.globalAlpha = 1;
+  drawSprite(g, kind, anim || 'idle', fr === undefined ? (game.t * 1.1) % 2 : fr, 1, 0, 0);
+  g.restore();
+}
+
+const PORT = {
+  boot(g) {
+    portBackdrop(g, 0.5);
+    const ph = portH(), y = safeTop() + 34;
+    portLogo(g, y); drawSeal(g, PW / 2 - 15, y + 96, 30);
+    portFighter(g, 'tao', PW / 2, ph * 0.78, Math.min(3.6, (ph * 0.78 - y - 136) / 46), 'idle');
+    if (blink(1.6)) T(g, 'TAP TO START', PW / 2, ph * 0.78 + 18, C.gold, { align: 'center', scale: 2.2, weight: 700 });
+    T(g, 'SOUND ON FOR THE FULL EXPERIENCE', PW / 2, ph - safeBot() - 22, C.dim, { align: 'center', scale: 0.95 });
+  },
+  title(g) {
+    portBackdrop(g, 0.5);
+    const ph = portH(), y = safeTop() + 22, bh = 27, y0 = ph - safeBot() - 24 - (bh + 5) * 3 - 6;
+    portLogo(g, y);
+    T(g, 'FIVE FLOORS. FIVE GUARDIANS. ONE MASTER.', PW / 2, y + 91, C.cyan, { align: 'center', weight: 600, max: 190 });
+    const s = Math.min(3.8, (y0 - y - 112) / 46);
+    if (s > 0.9) portFighter(g, settings.fighter in HERO_STATS ? settings.fighter : 'tao', PW / 2, y0 - 8, s, 'idle');
+    portButton(g, 18, y0, 180, bh + 5, TITLE_ITEMS[0], game.menu === 0, { hit: { i: 0 }, scale: 1.8 });
+    for (let i = 1; i < 5; i++) portButton(g, 18 + ((i - 1) % 2) * 92, y0 + bh + 10 + Math.floor((i - 1) / 2) * (bh + 5), 88, bh, TITLE_ITEMS[i], game.menu === i, { hit: { i }, scale: 1.25 });
+    const yf = ph - safeBot() - 15;
+    T(g, 'MEDALS ' + medalCount() + ' / ' + MEDALS.length, 18, yf, C.gold, { weight: 700, scale: 0.95 });
+    T(g, 'TOP ' + pad7(game.scores[0].s), PW - 18, yf, C.gold, { align: 'right', weight: 700, scale: 0.95 });
+  },
+  select(g) {
+    portBackdrop(g, 0.78);
+    const ph = portH(), y0 = portHead(g, 'YOUR FIGHTER', { back: true }), f = HERO_STATS[settings.fighter] ? settings.fighter : 'tao', S = HERO_STATS[f];
+    const yb = ph - safeBot() - 46, rowH = 32, yr = yb - 22 - rowH * 3, tabs = 58, room = yr - y0 - tabs - 10;
+    panel(g, 14, y0, PW - 28, room, { r: 5, border: game.menu === 0 ? '#ffd27a' : undefined });
+    const s = Math.min(3.6, (room - 42) / 46), ph2 = (game.t * 1.1) % 2;
+    portFighter(g, f, 78, y0 + room - 12, s, ph2 < 1 ? 'punch' : 'kick', Math.min(2, (ph2 % 1) * 5));
+    bigTitle(g, S.name, PW - 24, y0 + 9, 2.6, { align: 'right' });
+    T(g, S.blurb[0], PW - 24, y0 + 36, C.gold, { align: 'right', weight: 700, scale: 1.15 });
+    // three plain bars say how the fighters differ
+    [['FISTS', S.punch / 2], ['KICKS', S.kick / 2], ['SPEED', (S.speed - 60) / 42], ['GUARD', S.armor ? 1 : 0.5]].forEach((r, i) => {
+      const y = y0 + 54 + i * 13; if (y > y0 + room - 14) return;
+      T(g, r[0], 132, y, '#eadcd0', { scale: 0.95, weight: 700 });
+      rrect(g, 158, y + 1.6, 34, 5, 2.5, 'rgba(255,255,255,0.12)'); rrect(g, 158, y + 1.6, Math.max(6, 34 * clamp(r[1], 0.12, 1)), 5, 2.5, C.gold);
+    });
+    FIGHTERS.forEach((k, i) => {
+      const x = 14 + i * 64, y = y0 + room + 5, sel = k === f;
+      panel(g, x, y, 60, tabs - 8, sel ? { r: 4, border: '#ffd27a', lw: 1.2, top: 'rgba(130,28,26,0.94)', bot: 'rgba(66,12,14,0.95)' } : { r: 4, border: 'rgba(216,176,74,0.45)' });
+      drawPortrait(g, k, x + 30, y + 19, 23, 1);
+      T(g, HERO_STATS[k].name, x + 30, y + 37, sel ? '#ffffff' : '#cbb8b8', { align: 'center', weight: 700, scale: 1.1 });
+      hitArea(x, y, x + 60, y + tabs - 6, { fighter: k });
+    });
+    const n = LEVELS.length, li = Math.max(0, LEVELS.indexOf(settings.level)), on = !!settings.invincible, sf = startFloorPick();
+    portRow(g, 1, yr, 'LEVEL', DIFFS[LEVELS[li]].name, rowH, { level: LEVELS[(li + n - 1) % n] }, { level: LEVELS[(li + 1) % n] });
+    portRow(g, 2, yr + rowH, 'INVINCIBLE', on ? 'ON' : 'OFF', rowH, { inv: true }, { inv: true });
+    portRow(g, 3, yr + rowH * 2, 'FLOOR', (sf + 1) + ' ' + FLOORS[sf].name, rowH, { floor: -1 }, { floor: 1 });
+    T(g, game.menu === 3 && !PROG.reached ? 'REACH A FLOOR TO START FROM IT NEXT TIME.' : on ? 'NO DAMAGE AND NO TIMER. SCORES ARE OFF.' : DIFFS[LEVELS[li]].blurb, PW / 2, yb - 16, C.cyan, { align: 'center', scale: 1, max: PW - 24 });
+    portButton(g, 18, yb, 180, 34, 'BEGIN', true, { hit: { go: true }, scale: 2 });
+  },
+  perk(g) {
+    portBackdrop(g, 0.84);
+    const O = game.perkOffer; if (!O) return;
+    const ph = portH(); let y = safeTop() + 14;
+    bigTitle(g, 'CHOOSE AN', PW / 2, y, 2.6); bigTitle(g, 'UPGRADE', PW / 2, y + 22, 2.6);
+    T(g, 'FLOOR ' + (O.stage + 1) + '  ' + FLOORS[O.stage].name, PW / 2, y + 48, C.cyan, { align: 'center', scale: 1.15, weight: 700 });
+    y += 66;
+    const h = Math.min(86, (ph - safeBot() - 48 - y) / 3 - 8);
+    O.cards.forEach((p, i) => {
+      const sel = game.menu === i, yy = y + i * (h + 8);
+      if (sel) drawGlow(g, PW / 2, yy + h / 2, 120, p.col, 0.25);
+      panel(g, 14, yy, PW - 28, h, sel ? { border: p.col, lw: 1.3, r: 6 } : { r: 6 });
+      g.save(); g.translate(46, yy + h / 2); g.scale(1.55, 1.55); drawPerkIcon(g, p.id, 0, 0, p.col); g.restore();
+      T(g, p.name, 76, yy + h / 2 - 22, '#ffffff', { weight: 700, scale: 1.55, max: 116 });
+      rect(g, 76, yy + h / 2 - 6, 112, 0.7, p.col);
+      T(g, p.desc[0], 76, yy + h / 2 - 1, '#eadcd0', { scale: 1.12, max: 118 }); T(g, p.desc[1], 76, yy + h / 2 + 10.5, '#eadcd0', { scale: 1.12, max: 118 });
+      hitArea(14, yy, PW - 14, yy + h, { i });
+    });
+    const own = PERKS.filter((p) => game.perks[p.id]);
+    if (own.length) T(g, 'ACTIVE: ' + own.map((p) => p.name).join(', '), PW / 2, ph - safeBot() - 34, C.gold, { align: 'center', scale: 0.95, weight: 700, max: PW - 20 });
+    portFoot(g, 'TAP A CARD');
+  },
+  scores(g) {
+    portBackdrop(g, 0.8);
+    const y0 = portHead(g, 'TOP MASTERS');
+    panel(g, 12, y0 + 6, PW - 24, 196, { r: 5 });
+    game.scores.forEach((e, i) => {
+      const y = y0 + 18 + i * 37, c = ['#ffd27a', '#eef2f6', '#e8a878', C.cyan, C.cyan][i];
+      drawMedalIcon(g, 30, y + 9, 1.35, i < 3);
+      T(g, e.n, 48, y, c, { scale: 1.9, weight: 700 }); T(g, pad7(e.s), PW - 24, y, c, { scale: 1.9, weight: 700, align: 'right' });
+      T(g, e.st >= 6 ? 'FREED THE PAGODA' : 'REACHED FLOOR ' + e.st, 48, y + 18, C.dim, { scale: 0.98 });
+    });
+    portFoot(g, game.attract ? 'THE PAGODA AWAITS. TAP TO START.' : 'TAP TO RETURN');
+  },
+  howto(g) {
+    portBackdrop(g, 0.86);
+    const p = game.page || 0, ph = portH(), y0 = portHead(g, 'HOW TO PLAY', { back: true }), yb = ph - safeBot() - 40;
+    panel(g, 10, y0, PW - 20, yb - y0 - 8, { r: 5 });
+    const X = 20, MX = PW - 40, k = clamp((yb - y0) / 270, 0.8, 1.3); let y = y0 + 9;
+    const cap = (s) => { T(g, s, X, y, C.cyan, { scale: 1.35, weight: 700 }); y += 18; };
+    const item = (name, text, col) => { T(g, name, X, y, col || C.gold, { scale: 1.08 * k, weight: 700 }); y = para(g, text, X, y + 10.5 * k, MX, C.ink, { scale: 1.02 * k }) + 5 * k; };
+    if (p === 0) {
+      cap('CONTROLS');
+      item('PUNCH AND KICK', 'LAND TWO HITS, THEN A THIRD FOR A FINISHER THAT LAUNCHES.', '#ff7a68');
+      item('JUMP', 'TAP TO HOP, HOLD TO JUMP HIGH. TAP AGAIN IN THE AIR TO FLIP.', '#6ae0b0');
+      item('DASH', 'DODGES EVERY HIT. ALSO: TAP THE PAD TWICE.', '#cbb6ff');
+      item('CHI', 'WHEN THE METER IS FULL IT FREES THE DRAGON WAVE. BEFORE THAT IT THROWS A SHURIKEN.');
+      item('PAD DOWN', 'CROUCH UNDER HIGH ATTACKS. DOWN + KICK SWEEPS.', C.cyan);
+    } else if (p === 1) {
+      cap('GUARDIANS');
+      item('BALANCE', 'THE GOLD LINE UNDER THEIR HEALTH FILLS WITH EVERY HIT, EVEN ON THEIR GUARD. FILL IT TO STAGGER THEM.');
+      item('STAGGERED', 'THEY CANNOT MOVE, AND TAKE HALF AS MUCH DAMAGE AGAIN.');
+      item('RETURN FIRE', 'STRIKE A THROWN ORB, OR KICK A JAR INTO THEM, FOR A BIG LOSS OF BALANCE.');
+      item('SIGNATURE ARTS', 'BELOW HALF HEALTH EACH GUARDIAN GAINS A NEW ATTACK. WATCH THE MARKS ON THE FLOOR.');
+      item('THE GLINT', 'A WHITE GLINT MEANS AN ATTACK IS COMING.');
+    } else if (p === 2) {
+      cap('ARTS AND WEAPONS');
+      item('SHADOW STRIKE', 'ATTACK RIGHT AFTER A DASH FOR A SURE CRITICAL.');
+      item('JARS', 'PUNCH ONE FOR TREASURE. KICK ONE TO BOWL ENEMIES OVER.');
+      item('DEFLECT', 'STRIKE A THROWN DAGGER TO SEND IT BACK.');
+      item('WEAPONS', 'NUNCHAKU AND STAFF POWER UP PUNCHES UNTIL THEY BREAK.');
+      item('WALLS', 'HOLD TOWARD A WALL TO SLIDE, THEN JUMP TO KICK OFF.');
+    } else {
+      cap('SURVIVAL');
+      item('GRABBED', 'TAP LEFT AND RIGHT QUICKLY TO BREAK FREE.');
+      item('DAGGERS', 'CROUCH UNDER A HIGH ONE, JUMP A LOW ONE.');
+      item('SHIELD MONKS', 'THEY BLOCK HIGH. SWEEP THEM, OR ROLL A JAR.');
+      item('TIMER', 'EACH FLOOR HAS A TIME LIMIT.');
+      item('EXTRA LIFE', 'AT 50000 POINTS, THEN EVERY 100000.');
+      item('THE GOAL', 'CLIMB FIVE FLOORS AND FREE GRANDMASTER HU.', C.green);
+    }
+    for (let i = 0; i < HOWTO_PAGES; i++) disc(g, PW / 2 - 40 + i * 10, yb + 14, i === p ? 2.6 : 1.7, i === p ? C.gold : '#6a4a50');
+    portButton(g, 122, yb, 80, 28, p < HOWTO_PAGES - 1 ? 'NEXT' : 'DONE', true, { hit: { next: true }, scale: 1.4 });
+  },
+  medals(g) {
+    portBackdrop(g, 0.86);
+    const ph = portH(), y0 = portHead(g, 'MEDALS');
+    T(g, medalCount() + ' / ' + MEDALS.length, PW - 14, safeTop() + 18, C.gold, { align: 'right', weight: 700, scale: 1.1 });
+    const rh = Math.min(28, (ph - safeBot() - 34 - y0) / MEDALS.length), a = Math.min(1.25, rh * 0.052);
+    panel(g, 8, y0 - 2, PW - 16, rh * MEDALS.length + 5, { r: 5 });
+    MEDALS.forEach((m, i) => {
+      const y = y0 + 1 + i * rh, got = !!PROG.ach[m.id];
+      drawMedalIcon(g, 20, y + rh * 0.45, a, got);
+      T(g, m.name, 34, y + rh * 0.06, got ? C.gold : '#b8a4ac', { scale: a, weight: 700 });
+      T(g, m.desc, 34, y + rh * 0.5, got ? '#eadcd0' : '#8a7680', { scale: a * 0.85 });
+    });
+    portFoot(g, 'TAP TO RETURN');
+  },
+  options(g) {
+    if (game.optFrom === 'pause') rect(g, 0, 0, PW, portH(), 'rgba(10,4,10,0.8)'); else portBackdrop(g, 0.8);
+    const y0 = portHead(g, 'OPTIONS') + 12;
+    OPTION_ITEMS.forEach((it, i) => {
+      const y = y0 + i * 36;
+      if (it === 'BACK') { portButton(g, 18, y + 8, 180, 30, 'BACK', game.menu === i, { hit: { i }, scale: 1.6 }); return; }
+      const val = it === 'MUSIC' ? settings.music : it === 'EFFECTS' ? settings.sfx : it === 'GLOW FX' ? (settings.fx ? 'ON' : 'OFF') : it === 'SCREEN SHAKE' ? (settings.shake ? 'ON' : 'OFF') : it === '3D VIEW' ? (settings.v3d ? 'ON' : 'OFF') : (settings.touch || 'auto');
+      portRow(g, i, y, it, val, 36);
+    });
+  },
+  pause(g) {
+    const ph = portH(), y0 = ph * 0.2;
+    rect(g, 0, 0, PW, ph, 'rgba(10,4,10,0.74)');
+    bigTitle(g, 'PAUSED', PW / 2, y0, 3.8, { max: 180 });
+    T(g, 'FLOOR ' + (game.floorIdx + 1) + '  ' + game.F.name, PW / 2, y0 + 42, C.cyan, { align: 'center', weight: 700, scale: 1.2 });
+    T(g, 'LEVEL: ' + game.diff.name, PW / 2, y0 + 55, C.dim, { align: 'center', weight: 700 });
+    PAUSE_ITEMS.forEach((it, i) => portButton(g, 24, y0 + 76 + i * 38, 168, 32, it, game.menu === i, { hit: { i }, scale: 1.5 }));
+  },
+  entry(g) {
+    const E = game.entry;
+    if (E.done) { PORT.scores(g); return; }
+    portBackdrop(g, 0.8);
+    const y0 = safeTop() + 40;
+    bigTitle(g, 'NEW HIGH SCORE!', PW / 2, y0, 3, { max: 190 });
+    T(g, pad7(game.score), PW / 2, y0 + 32, C.ink, { align: 'center', scale: 2.2, weight: 700 });
+    T(g, 'ENTER YOUR INITIALS', PW / 2, y0 + 64, C.cyan, { align: 'center', scale: 1.2, weight: 700 });
+    for (let i = 0; i < 3; i++) {
+      const x = 24 + i * 58, y = y0 + 122, sel = E.pos === i, ch = ENTRY_CHARS[E.chars[i]];
+      panel(g, x, y, 52, 58, sel ? { border: '#ffd27a', top: 'rgba(120,26,24,0.9)', bot: 'rgba(50,10,12,0.9)', r: 5 } : { r: 5 });
+      T(g, ch === ' ' ? '_' : ch, x + 26, y + 6, C.ink, { align: 'center', scale: 5.4, weight: 700 });
+      const c = sel ? C.gold : '#a8823a';
+      poly(g, [x + 26, y - 26, x + 38, y - 12, x + 14, y - 12], c); poly(g, [x + 26, y + 84, x + 38, y + 70, x + 14, y + 70], c);
+      hitArea(x - 3, y - 38, x + 55, y - 1, { up: i }); hitArea(x - 3, y + 59, x + 55, y + 98, { down: i }); hitArea(x, y, x + 52, y + 58, { slot: i });
+    }
+    portButton(g, 44, y0 + 236, 128, 34, 'OK', true, { hit: { ok: true }, scale: 2 });
+    T(g, 'TIME ' + Math.max(0, Math.ceil(E.t)), PW / 2, y0 + 280, C.dim, { align: 'center', scale: 1.1 });
+  },
+  intro(g) {
+    portBackdrop(g, 0.82);
+    const F = game.F, ph = portH(), t = game.stateT, y = safeTop() + 18, X = PW / 2;
+    T(g, 'FLOOR ' + (game.floorIdx + 1), X, y, '#ff6a5a', { align: 'center', weight: 700, scale: 2 });
+    bigTitle(g, F.name, X, y + 22, 3, { max: 196 });
+    const s = Math.min(1.45, (ph - safeBot() - y - 190) / 150);
+    g.save(); g.translate(X, y + 78); g.scale(s, s); drawPagodaMap(g, 8, 24, game.floorIdx); g.restore();
+    const yb = ph - safeBot() - 112;
+    para(g, F.brief.join(' '), X, yb, 186, C.cyan, { align: 'center', scale: 1.2, weight: 600 });
+    T(g, 'GUARDIAN', X, yb + 40, C.dim, { align: 'center', scale: 1 });
+    T(g, BOSS_DEFS[F.boss].name, X, yb + 51, C.gold, { align: 'center', weight: 700, scale: 1.7 });
+    if (t > 1 && blink(2)) T(g, 'TAP TO FIGHT', X, yb + 80, C.ink, { align: 'center', weight: 700, scale: 1.5 });
+  },
+  clear(g) {
+    const ph = portH(), y0 = ph * 0.16;
+    rect(g, 0, 0, PW, ph, 'rgba(10,4,10,' + Math.min(0.84, game.stateT * 2) + ')');
+    bigTitle(g, 'FLOOR ' + (game.floorIdx + 1) + ' CLEAR', PW / 2, y0, 3.2, { max: 190 });
+    T(g, game.F.name, PW / 2, y0 + 34, C.cyan, { align: 'center', weight: 700, scale: 1.2 });
+    panel(g, 12, y0 + 54, PW - 24, 140, { r: 5 });
+    game.tally.forEach((row, i) => {
+      if (i > game.tallyIdx) return;
+      const y = y0 + 65 + i * 25;
+      T(g, row.label, 22, y, '#eadcd0', { weight: 600, scale: 1.2 });
+      T(g, row.val, 142, y, C.ink, { align: 'right', weight: 700, scale: 1.2 });
+      if (row.pts) T(g, '+' + row.pts, PW - 22, y, C.green, { align: 'right', weight: 700, scale: 1.2 });
+    });
+    T(g, pad7(game.score), PW / 2, y0 + 206, C.ink, { align: 'center', weight: 700, scale: 2.4 });
+    if (game.tallyDone && blink(2)) T(g, 'TAP TO GO ON', PW / 2, y0 + 242, C.gold, { align: 'center', weight: 700, scale: 1.5 });
+  },
+  continue(g) {
+    const ph = portH(), y = ph * 0.25, n = Math.max(0, Math.ceil(game.contT) - 1);
+    rect(g, 0, 0, PW, ph, 'rgba(10,4,10,0.78)');
+    bigTitle(g, 'CONTINUE?', PW / 2, y, 4, { max: 188 });
+    bigTitle(g, String(n), PW / 2, y + 46, 9, { fill: n <= 3 ? '#ff6a5a' : undefined });
+    portButton(g, 28, y + 142, 160, 38, 'FIGHT ON', true, { hit: { cont: true }, scale: 1.8 });
+    T(g, 'YOUR SCORE STAYS. CONTINUES: ' + game.continues, PW / 2, y + 192, '#eadcd0', { align: 'center', scale: 1.05 });
+    hitArea(0, 0, PW, ph, { cont: true });
+  },
+  gameover(g) {
+    const ph = portH(), y = ph * 0.32;
+    rect(g, 0, 0, PW, ph, 'rgba(10,4,10,' + Math.min(0.82, game.stateT) + ')');
+    bigTitle(g, 'GAME', PW / 2, y, 5.4, { fill: '#ff8a7a' }); bigTitle(g, 'OVER', PW / 2, y + 46, 5.4, { fill: '#e8503e' });
+    T(g, pad7(game.score), PW / 2, y + 104, C.ink, { align: 'center', weight: 700, scale: 2.2 });
+  },
+  ending(g) {
+    const ph = portH(), s = Math.min(1.5, ph / H), y1 = ph - H * s;
+    g.fillStyle = lgrad(g, 0, 0, 0, ph, [[0, '#0e0e2c'], [Math.min(0.9, Math.max(0.05, y1 / ph)), '#2a2a6a'], [1, '#2a2a6a']]); g.fillRect(0, 0, PW, ph);
+    g.save(); g.beginPath(); g.rect(0, y1, PW, H * s); g.clip(); g.translate(PW / 2 - 175 * s, y1); g.scale(s, s); drawEndingArt(g); g.restore();
+    const top = safeTop() + 14, bot = Math.max(top + 120, y1 + H * s * 0.4), yy = bot + 10 - game.endScroll * 1.5;
+    const vis = (y) => y > top && y < bot;
+    ENDING_LINES.forEach(([str, c], i) => {
+      const y = yy + i * 18; if (!vis(y) || !str) return;
+      if (i === 0 || str === 'DRAGON PAGODA') bigTitle(g, str, PW / 2, y - 2, 2, { max: 190 }); else T(g, str, PW / 2, y, c, { align: 'center', weight: 700, scale: 1.4, raw: true, max: 200 });
+    });
+    const yS = Math.max(top + 60, yy + ENDING_LINES.length * 18 + 20);
+    if (vis(yS)) T(g, 'FINAL SCORE  ' + pad7(game.score), PW / 2, yS, C.gold, { align: 'center', weight: 700, scale: 1.7, max: 200 });
+    if (yS <= top + 60 && blink(2)) T(g, 'TAP TO CONTINUE', PW / 2, yS + 30, C.ink, { align: 'center', weight: 700, scale: 1.4 });
+  }
+};
+
+/* ---- score bar over the top of the picture ------------------------------------------ */
+function drawHudPort(g) {
+  uiLayer(g, PK, 0, HUD_H * view.zoom - HUD_P * PK, () => {
+    const h = game.hero, hp = h ? Math.max(0, h.hp) : 0, f = hp / MAX_HP, chi = h ? h.chi : 0, full = chi >= MAX_CHI;
+    g.fillStyle = lgrad(g, 0, 0, 0, HUD_P, [[0, '#2a1018'], [1, '#12060c']]); g.fillRect(0, 0, PW, HUD_P);
+    g.fillStyle = lgrad(g, 0, 0, PW, 0, [[0, '#6a4410'], [0.5, '#ffe08a'], [1, '#6a4410']]); g.fillRect(0, HUD_P - 1, PW, 1);
+    disc(g, 17, 16, 12.6, game.invincible ? '#9a7aff' : '#c9902a'); disc(g, 17, 16, 11.6, '#4a1216');
+    g.save(); g.beginPath(); g.arc(17, 16, 11.6, 0, TAU); g.clip(); drawPortrait(g, game.fighter, 17, 17, 18, 1); g.restore();
+    rrect(g, 21, 21, 13, 9.4, 2, '#12060c'); T(g, 'x' + game.lives, 27.5, 21.6, C.ink, { align: 'center', scale: 0.95, weight: 700, raw: true });
+    game.hpGhost = game.hpGhost === undefined ? hp : Math.max(hp, approach(game.hpGhost, hp, 10 / 60));
+    rrect(g, 36, 4, 86, 11, 3, '#08040a');
+    if (game.hpGhost > hp) rrect(g, 37, 5, 84 * (game.hpGhost / MAX_HP), 9, 2.4, 'rgba(255,255,255,0.55)');
+    if (hp > 0) { const c = hpColor(f); roundRectPath(g, 37, 5, Math.max(4, 84 * f), 9, 2.4); g.fillStyle = lgrad(g, 0, 5, 0, 14, [[0, c[0]], [1, c[1]]]); g.fill(); }
+    if (f <= 0.25 && blink(5)) { roundRectPath(g, 36, 4, 86, 11, 3); g.strokeStyle = '#ff6a5a'; g.lineWidth = 1; g.stroke(); }
+    T(g, 'CHI', 37, 18.6, full ? C.jade : C.gold, { scale: 0.98, weight: 700 });
+    rrect(g, 51, 19.4, 71, 7, 2.4, '#08040a');
+    if (chi > 0) rrect(g, 51.8, 20.2, Math.max(2, 69.4 * (chi / MAX_CHI)), 5.4, 2, full ? (blink(5) ? '#eafff6' : '#5ef0c0') : '#e8b23a');
+    const tl = Math.ceil(game.timeLeft || 0), hurry = tl < 20;
+    rrect(g, 126, 4, 25, 23, 3, hurry && blink(4) ? '#e8392a' : '#8a1a18');
+    T(g, 'TIME', 138.5, 5.4, '#ffd8c0', { align: 'center', scale: 0.7, shadow: null, weight: 700 }); T(g, String(tl), 138.5, 12.4, '#ffffff', { align: 'center', scale: 1.5, weight: 700 });
+    T(g, pad7(game.score), PW - 5, 3, '#ffffff', { align: 'right', scale: 1.65, weight: 700 });
+    T(g, 'HI ' + pad7(game.hi), PW - 5, 18.4, C.gold, { align: 'right', scale: 0.95, weight: 700 });
+    const b = game.boss;
+    if (b && game.bossSeq && !(b.dead && b.deathT > 1.6)) {
+      T(g, b.name, 6, 33.2, C.gold, { scale: 1, weight: 700, max: 58 });
+      const p = clamp(b.hp / b.max, 0, 1);
+      rrect(g, 68, 33, 142, 6, 2.4, '#08040a'); if (p > 0) rrect(g, 68.8, 33.8, Math.max(2, 140.4 * p), 4.4, 2, p < 0.3 ? '#ff5a3a' : '#e8503e');
+      rect(g, 139, 33, 0.7, 6, 'rgba(255,220,160,0.7)');
+      balanceBar(g, b, 68, 40.4, 142, 2.2);
+      return;
+    }
+    const chain = game.chainN >= 2 && game.time - game.chainT < 1.5;
+    T(g, chain ? 'CHAIN X' + game.chainN : (game.floorIdx + 1) + '  ' + game.F.name, 6, 33, chain ? C.gold : C.cyan, { scale: 1.05, weight: 700, max: 112 });
+    const s = game.style || 0, r = styleRank(), col = RANK_COL[r], k = 1 + (game.rankPop || 0);
+    T(g, 'STYLE', 126, 33.4, C.dim, { scale: 0.92, weight: 700 });
+    rrect(g, 147, 35.4, 34, 4.4, 2.2, 'rgba(255,255,255,0.14)'); const sf = r >= 4 ? 1 : clamp((s - r * 20) / 20, 0, 1); if (sf > 0.06) rrect(g, 147, 35.4, 34 * sf, 4.4, 2.2, col);
+    g.save(); g.translate(190, 37.4); g.scale(k, k); T(g, RANKS[r], 0, -6.6, col, { align: 'center', scale: 1.5, weight: 700 }); g.restore();
+    T(g, 'x' + RANK_MULT[r], 211, 33.4, col, { align: 'right', scale: 0.98, weight: 700, raw: true });
+  });
+  // weapon and shuriken readout, bottom left of the picture
+  uiLayer(g, PK, 0, H * view.zoom - H * PK, () => drawArmsHud(g));
+  if (game.state === 'play') drawOffscreenMarks(g);
+}
+
+/** Arrows at the picture's edge for fighters just outside the upright view. */
+function drawOffscreenMarks(g) {
+  const L = seenL(), R = seenR(), z = view.zoom;
+  const mark = (wx, wy, col) => {
+    const left = wx < L; if (!left && wx <= R) return;
+    const far = left ? L - wx : wx - R; if (far > 120) return;
+    const y = (wy - view.py) * z, x = left ? 5 : W - 5, d = left ? 1 : -1;
+    g.globalAlpha = 0.95 - far / 200;
+    poly(g, [x - d * 1.5, y, x + d * 13, y - 10, x + d * 13, y + 10], INK); poly(g, [x + d, y, x + d * 11.5, y - 7.4, x + d * 11.5, y + 7.4], col);
+    g.globalAlpha = 1;
+  };
+  for (const e of game.foes) if (foeAlive(e)) mark(e.x, e.y - 22, '#ff5a4a');
+  for (const s of game.shots) if (s.foe && !s.gone) mark(s.x, s.y - 4, '#ffd27a');
 }
 
 /* ==========================================================================
@@ -8254,12 +8991,13 @@ function layout() {
     // upright phone: zoom in on the action so the picture is taller, as far as the pad below allows
     gy = safe.t + 6;
     const baseH = (vw * H) / W;
-    const dp = $('dpad'), padTop = dp ? dp.getBoundingClientRect().top : 0;
-    const room = (padTop > vh * 0.4 ? padTop : vh * 0.7) - gy - 14;
-    zoom = clamp(room / baseH, 1, 1.9);
+    const dp = $('dpad'), bt = $('btns'), unit = vw / W, hud = HUD_P * PK * unit;
+    const padTop = dp ? Math.min(dp.getBoundingClientRect().top, bt.getBoundingClientRect().top) : 0;
+    const room = (padTop > vh * 0.36 ? padTop : vh * 0.66) - gy - 10 - hud;
+    // the score bar covers the strip of the world that the wide score bar would
+    zoom = clamp(room / ((H - HUD_H) * unit), 1, 2.05);
     gh = baseH * zoom;
-    // whatever height is still spare is shared above and below the picture
-    gy += Math.max(0, room - gh) * 0.5;
+    gy += hud - HUD_H * zoom * unit + Math.max(0, room - (H - HUD_H) * zoom * unit) * 0.4;
   } else if (touchOn) {
     // handheld landscape: the pad lives in side panels, the screen sits between them
     const pad = sizePad(vw, vh, false);
@@ -8278,6 +9016,8 @@ function layout() {
   view.dy = (H * (zoom - 1)) / 2;
   view.ox = Math.round(gx * dpr + (gw * dpr - W * s) / 2);
   view.oy = Math.round(gy * dpr + (gh * dpr - H * zoom * s) / 2);
+  view.port = touchOn && portrait;
+  view.top = view.oy / s; view.full = th / s; view.st = (safe.t * dpr) / s; view.sb = (safe.b * dpr) / s;
   document.documentElement.style.setProperty('--game-bottom', Math.round((view.oy + H * zoom * s) / dpr) + 'px');
 }
 function layoutTouch() { layout(); }
@@ -8340,6 +9080,7 @@ function frame(now) {
   pollInput();
   const tv = touchVisible();
   if (tv !== lastTouchState) { lastTouchState = tv; layout(); }
+  document.body.classList.toggle('menu', MENU_STATES.has(game.state));
   let steps = 0;
   while (acc >= STEP && steps < 8) {
     if (steps === 0) updateGame(STEP, input.held, takeInput());
@@ -8391,7 +9132,7 @@ function boot() {
   }
 
   // hooks for automated testing
-  const blank = () => ({ left: false, right: false, up: false, down: false, jump: false, punch: false, kick: false, special: false, start: false, pause: false, back: false, any: false });
+  const blank = () => ({ left: false, right: false, up: false, down: false, jump: false, punch: false, kick: false, special: false, dash: false, start: false, pause: false, back: false, any: false });
   window.__pagoda = {
     game, input, chip, settings, FLOORS, ETYPES, BOSS_DEFS, Chip, SONGS, parseTrack, DIFFS, drawSprite, CHARS,
     setManual(v) { manual = v; game.skipPerks = !!v; },
@@ -8406,7 +9147,7 @@ function boot() {
       if (!quiet) renderFrame();
     },
     render: renderFrame, newGame, startFloor, startDemo, setState, spawnFoe, makeBoss, layout, view, beginPlay, hurtHero, killFoe, qualifies, botInput, botPressed, updateGame, drawSprite, drawPortrait, drawMonkey, drawSnake, drawVase, drawLantern, drawPickup, drawDragonHead,
-    DBG, PROG, MEDALS, award, restartFloor, critRoll, PERKS, perk, offerPerks, takePerk, styleRank, styleAdd
+    DBG, PROG, MEDALS, award, restartFloor, critRoll, PERKS, perk, offerPerks, takePerk, styleRank, styleAdd, HERO_STATS, addPosture, startArt, ARTS
   };
 }
 

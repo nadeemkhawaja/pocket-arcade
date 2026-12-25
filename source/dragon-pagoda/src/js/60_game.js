@@ -45,7 +45,7 @@ function setState(s) {
 function newGame(demo) {
   game.demo = !!demo;
   chip.mute = game.demo;
-  game.fighter = demo ? pick(['tao', 'lian']) : settings.fighter;
+  game.fighter = demo ? pick(FIGHTERS) : settings.fighter;
   game.diff = DIFFS[demo ? 'master' : settings.level] || DIFFS.disciple;
   game.invincible = !demo && !!settings.invincible;
   game.gifts = {};
@@ -511,7 +511,7 @@ function botInput(dt) {
   }
   for (const z of game.haz) {
     if (z.k === 'vent' && z.st !== 'idle' && Math.abs(z.x - (h.x + dir * 18)) < 26) dir = 0;
-    if (z.k === 'bolt' && z.st === 'warn' && Math.abs(z.x - h.x) < 18) dir = -sgn(z.x - h.x) || -F.dir;
+    if ((z.k === 'bolt' || z.k === 'drop' || z.k === 'pillar') && z.st !== 'strike' && Math.abs(z.x - h.x) < 18) dir = -sgn(z.x - h.x) || -F.dir;
   }
   // nearest foe in reach
   let near = null, nd = 1e9;

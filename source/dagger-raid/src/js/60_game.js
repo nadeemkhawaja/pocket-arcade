@@ -15,7 +15,7 @@ const game = {
 game.hi = game.scores[0].s;
 
 function freshStats() {
-  return { kills: 0, captives: 0, specials: 0, deaths: 0, hits: 0, items: 0, time: 0, crits: 0, parries: 0, dodges: 0, dashes: 0, walls: 0, flips: 0, blocked: 0, finishers: 0 };
+  return { kills: 0, captives: 0, specials: 0, deaths: 0, hits: 0, items: 0, time: 0, crits: 0, parries: 0, dodges: 0, dashes: 0, walls: 0, flips: 0, blocked: 0, guards: 0, finishers: 0 };
 }
 
 function setState(s) {

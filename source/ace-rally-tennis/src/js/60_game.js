@@ -90,6 +90,7 @@ function makeTeam(index, controller, level, players) {
 }
 
 function teardown() {
+  replayReset();
   for (const t of game.teams) for (const p of t.players) p.dispose();
   game.teams = [];
   game.hits.length = 0;
@@ -210,6 +211,7 @@ function setupPoint(keepServeNumber) {
   const g = game;
   if (!g.teams.length) return;
   g.hits.length = 0;
+  replayClear();
   hideGuides();
   if (!keepServeNumber) g.serveNumber = 1;
   let st, sideName;
@@ -537,7 +539,7 @@ function recoverTeam(team, landX) {
     p.plan = null;
     p.relaxed = false;
     const h = homeFor(p, landX);
-    p.tx = h.x; p.tz = h.z;
+    p.tx = h.x + (p.role === 'front' ? 0.5 : 1) * habitShift(team); p.tz = h.z;
     p.moveAt = game.t + (team.controller === 'human' ? 0.12 : 0.1 + p.react * 0.5);
   }
 }
@@ -577,6 +579,7 @@ function whiff(p, label) {
 function onSwingInput(inp) {
   const g = game;
   if (g.paused || !g.humanTeam) return;
+  if (replay.on) { replayStop(); return; }
   inp.t = g.t;
   if (g.state === 'serve') { humanServeInput(inp); return; }
   if (g.state !== 'rally') return;
@@ -659,6 +662,7 @@ function performHit(p, plan) {
   if (!game.doubles && human) p.role = 'back';
   const other = g.teams[1 - p.team.index];
   planTeam(other);
+  if (human && PRED.b1.ok) noteHabit(other, PRED.b1.x);
   recoverTeam(p.team, PRED.b1.ok ? PRED.b1.x : 0);
 }
 
@@ -671,6 +675,7 @@ function aiShot(p, plan) {
   const practice = g.mode === 'practice';
   const inSpeed = Math.sqrt(b.vx * b.vx + b.vy * b.vy + b.vz * b.vz);
   const pressure = clamp((inSpeed - 14) / 16, 0, 1) * 0.7 + clamp(0.3 - (plan.margin || 0), 0, 0.3) * 2.5 + (plan.contactP.y < 0.45 ? 0.3 : 0) + (plan.serve ? 0.25 : 0);
+  const ready = plan.pre || plan.serve ? 0 : habitRead(p.team, from.x);
   let oppMain = opp.players[0];
   for (const q of opp.players) if (q.role === 'back') oppMain = q;
   const oppNet = opp.players.find((q) => Math.abs(q.z) < 6);
@@ -681,6 +686,8 @@ function aiShot(p, plan) {
     if (oppNet && !g.doubles && chance(L.lob + 0.14)) type = 'lob';
     else if (!oppNet && chance(L.drop) && Math.abs(from.z) < COURT.HL - 0.5 && Math.abs(oppMain.z) > COURT.HL) type = 'drop';
   }
+  // stretched wide, a smart opponent floats one deep to buy time
+  if (type === 'drive' && !practice && !plan.serve && pressure > 0.6 && chance((L.read || 0) * 0.35)) type = 'lob';
   const openX = oppMain.x > 0.3 ? -1 : oppMain.x < -0.3 ? 1 : (chance(0.5) ? 1 : -1);
   let tx, tz, speed, spin, clear;
   if (type === 'smash') { tz = dir * rand(6.5, 10); tx = openX * rand(1.2, hw - 0.7); speed = rand(24, 30); spin = 0.15; clear = 0.08; }
@@ -692,14 +699,22 @@ function aiShot(p, plan) {
   else {
     tz = dir * rand(L.depth[0], L.depth[1]);
     if (practice) tx = clamp(oppMain.x + rand(-2.3, 2.3), -3.3, 3.3);
+    else if (Math.abs(oppMain.vx) > 2.4 && Math.sign(oppMain.vx) === openX && chance((L.read || 0) * 0.45)) tx = -openX * rand(L.width * 0.4, L.width * 0.8);   // behind a player already running to cover
     else if (chance(L.aggr)) tx = openX * rand(L.width * 0.55, L.width);
     else tx = rand(-L.width * 0.55, L.width * 0.55);
     if (g.doubles && oppNet) tx = clamp(tx, -4.6, 4.6);
     speed = rand(L.pace[0], L.pace[1]) * (1 - pressure * 0.2);
+    // a short ball is there to be attacked, a deep one is not
+    const short = clamp((9.5 - Math.abs(from.z)) / 4, 0, 1);
+    speed *= 1 + short * 0.14 * L.aggr;
+    // a shot they saw coming is hit early and into the corner; a surprise is only kept in play
+    speed *= 1 + ready * (ready > 0 ? 0.16 : 0.24);
+    if (ready > 0.3 && chance(ready)) tx = openX * rand(L.width * 0.8, L.width);
     if (practice) speed = clamp(13.2 + g.rally.humanReturns * 0.35, 13.2, 20);
     spin = rand(0.45, 0.85); clear = rand(0.3, 0.75) - L.aggr * 0.15;
   }
   let err = (practice ? 0.012 : L.err) * (1 + pressure * 2.4);
+  err *= ready > 0 ? 1 - ready * 0.6 : 1 - ready * 1.6;
   if (type === 'drop') err *= 1.8;
   if (type === 'lob') err *= 1.25;
   err += (Math.max(0, Math.abs(tx) - (hw - 1.0)) * 0.35 + Math.max(0, Math.abs(tz) - 9.8) * 0.4) * 0.1;
@@ -869,7 +884,7 @@ function endPoint(winner, reason) {
   else { audio.applause(0.4); crowdCheer(0.35); }
   for (const p of g.teams[winner].players) { p.anim = 'cheer'; p.animBig = false; }
   for (const p of g.teams[loser].players) p.anim = 'sad';
-  after(demo ? 1.4 : 1.3, () => afterPoint(winner, reason));
+  after(demo ? 1.4 : 1.3, () => replayMaybe(winner, reason, () => afterPoint(winner, reason)));
 }
 
 function practicePointOver(winner, reason) {
@@ -979,6 +994,8 @@ function updatePlayer(p, dt) {
   p.x += p.vx * dt; p.z += p.vz * dt;
   const root = p.ath.root;
   root.position.set(p.x, 0, p.z);
+  // on an upright phone the far player is drawn a little larger, as a long lens would show them
+  root.scale.setScalar(side < 0 && g.camMode === 'play' ? 1 + 0.2 * clamp((1.3 - world.aspect) / 0.8, 0, 1) : 1);
   // facing: square to the net, leaning into long sideways runs
   const base = side > 0 ? 0 : PI;
   const spd = hyp(p.vx, p.vz);
@@ -1095,6 +1112,8 @@ function camTargets(dt) {
   const g = game;
   const port = clamp((1.3 - world.aspect) / 0.8, 0, 1);
   let fov = lerp(44, 62, port);
+  showNearStand(g.camMode === 'orbit' || g.camMode === 'celebrate');
+  if (g.camMode === 'replay') return replayCamera(port);
   if (g.camMode === 'orbit') {
     camRig.orbit += dt * 0.045;
     const R = lerp(31, 40, port);
@@ -1106,9 +1125,9 @@ function camTargets(dt) {
     const fx = f ? clamp(f.x, -5.5, 5.5) : 0;
     const fz = f ? clamp(f.z, COURT.HL - 1, COURT.HL + 5) : COURT.HL;
     const back = Math.max(0, fz - (COURT.HL + 0.8));
-    camRig.tp.set(fx * lerp(0.55, 0.8, port), lerp(5.4, 8.8, port) + back * 0.25, lerp(20.6, 24.6, port) + back * 0.9);
-    camRig.tl.set(fx * 0.3, 0.4, lerp(-0.6, -0.2, port));
-    fov = lerp(48, 64, port);
+    camRig.tp.set(fx * lerp(0.55, 0.8, port), lerp(5.4, 12.6, port) + back * 0.25, lerp(20.6, 31, port) + back * 0.9);
+    camRig.tl.set(fx * lerp(0.3, 0.55, port), 0.4, lerp(-0.6, 0.6, port));
+    fov = lerp(48, 50, port);
     if (g.camMode === 'intro') {
       const k = easeInOutCubic(clamp((g.t - g.camT0) / 3.0, 0, 1));
       _gv.set(-17, 13, 24);
@@ -1131,7 +1150,7 @@ function updateCamera(dt) {
   const c = world.camera;
   const fov = camTargets(dt);
   const mode = game.camMode;
-  const rate = mode === 'play' ? 3.4 : mode === 'intro' ? 6 : 1.8;
+  const rate = mode === 'replay' ? 5 : mode === 'play' ? 3.4 : mode === 'intro' ? 6 : 1.8;
   const k = 1 - Math.exp(-rate * dt);
   camRig.pos.lerp(camRig.tp, k);
   camRig.look.lerp(camRig.tl, k);
@@ -1155,6 +1174,7 @@ function updateGame(dt) {
   const g = game;
   if (g.paused || !g.teams.length) return;
   const sdt = dt * g.timeScale;
+  if (replay.on) { replayUpdate(dt); return; }
   plusUpdate(sdt);
   g.acc += sdt;
   let steps = 0;
@@ -1174,6 +1194,7 @@ function updateGame(dt) {
   updatePlayers(sdt);
   updateHeldBall();
   updateGuides();
+  replayRecord(sdt);
   if (g.umpire) {
     const b = g.ball, u = g.umpire;
     if (!u.lookV) u.lookV = new T3.Vector3();

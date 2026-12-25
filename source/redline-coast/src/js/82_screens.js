@@ -207,10 +207,10 @@ function drawHowTo(g) {
     row(3, 'NITRO', 'SPACE OR C. HOLD TO BURN THE BLUE TANK FOR A HUGE BURST OF SPEED.', C.cyan);
     row(4, 'ROCKET START', 'HIT NITRO JUST AS THE LIGHTS SAY GO. TOO EARLY AND YOU BOG DOWN.', C.gold);
   } else if (pg === 1) {
-    row(0, 'DRIFT', 'TAP BRAKE WHILE TURNING, THEN HOLD THE TURN. RELEASE FOR A BOOST.', C.cyan);
+    row(0, 'DRIFT', 'TAP BRAKE IN A TURN AND HOLD IT. LONGER SLIDES: BLUE, ORANGE, PINK BOOST.', C.cyan);
     row(1, 'NEAR MISS', 'SHAVE PAST TRAFFIC. EACH ONE GROWS YOUR CHAIN AND FILLS NITRO.', C.gold);
     row(2, 'SLIPSTREAM', 'TUCK IN BEHIND A CAR TO GAIN SPEED, THEN PULL OUT AND PASS.', '#ffffff');
-    row(3, 'LIFT FOR HAIRPINS', 'SHARP BENDS PUSH YOU WIDE. EASE OFF OR DRIFT THROUGH THEM.', C.red);
+    row(3, 'LIFT FOR HAIRPINS', 'SHARP BENDS PUSH YOU WIDE. DRIFT THROUGH THEM OR EASE OFF.', C.red);
     row(4, 'STAY ON THE TARMAC', 'SAND, GRASS AND SNOW KILL YOUR SPEED AND YOUR CHAIN.', C.green);
   } else {
     row(0, 'BEAT THE CLOCK', 'REACH EACH CHECKPOINT BEFORE TIME RUNS OUT. SPARE TIME IS SCORE.', C.gold);
@@ -245,7 +245,7 @@ function drawMedals(g) {
   const tall = isTall();
   bigTitle(g, 'MEDALS  ' + medalCount() + ' / ' + MEDALS.length, W / 2, tall ? -62 : 10, tall ? 1.5 : 1.9);
   MEDALS.forEach((m, i) => {
-    const col = tall ? 0 : i % 2, rowI = tall ? i : Math.floor(i / 2), x = tall ? W / 2 - 87 : 16 + col * 178, y = tall ? -44 + rowI * 24.6 : 36 + rowI * 25.5, got = !!PROG.ach[m.id];
+    const col = tall ? 0 : i % 2, rowI = tall ? i : Math.floor(i / 2), x = tall ? W / 2 - 87 : 16 + col * 178, y = tall ? -44 + rowI * 21 : 32 + rowI * 24, got = !!PROG.ach[m.id];
     panel(g, x, y, 174, 22, { border: got ? 'rgba(255,210,122,0.9)' : 'rgba(110,104,140,0.5)', fill: got ? 'rgba(40,24,20,0.9)' : 'rgba(10,6,22,0.8)' });
     if (got) drawGlow(g, x + 13, y + 11, 13, '#ffd27a', 0.6);
     disc(g, x + 13, y + 11, 6.6, got ? '#e89a10' : '#3a3648'); disc(g, x + 13, y + 11, 5, got ? '#ffd24a' : '#4a4660');

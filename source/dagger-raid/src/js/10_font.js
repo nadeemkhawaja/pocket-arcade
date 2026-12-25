@@ -22,7 +22,8 @@ function textWidth(str, scale, opts) {
 function drawText(g, str, x, y, color, opts) {
   str = String(str);
   if (!(opts && opts.raw)) str = str.toUpperCase();
-  const s = (opts && opts.scale) || 1;
+  let s = (opts && opts.scale) || 1;
+  if (opts && opts.max) { const w = textWidth(str, s, opts); if (w > opts.max) s *= opts.max / w; }
   g.font = fontSpec(s, opts);
   g.textBaseline = 'top';
   g.textAlign = (opts && opts.align) || 'left';

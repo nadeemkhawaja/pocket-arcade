@@ -121,7 +121,9 @@ function recomputeTouch(isDown) {
     const sm = 26;
     if (p.wheel || (p.x >= wh.left - sm && p.x <= wh.right + sm && p.y >= wh.top - sm * 2 && p.y <= wh.bottom + sm)) {
       const half = wh.width / 2, d = (p.x - (wh.left + half)) / (half * 0.72);
-      steer = clamp(d, -1, 1); if (Math.abs(steer) < 0.1) steer = 0;
+      steer = clamp(d, -1, 1); if (Math.abs(steer) < 0.08) steer = 0;
+      // gentle near the middle for lane changes, full lock at the ends
+      steer = Math.sign(steer) * Math.pow(Math.abs(steer), 1.25);
       continue;
     }
     for (const b of document.querySelectorAll('#touch .tbtn')) {
@@ -138,7 +140,7 @@ function recomputeTouch(isDown) {
   input.touchAxis = steer === null ? 0 : steer;
   if (steer !== null) { next.left = steer < -0.5; next.right = steer > 0.5; }
   const wk = $('wheelKnob'), we = $('wheel');
-  if (wk) wk.style.transform = 'translateX(' + ((steer || 0) * wh.width * 0.36).toFixed(1) + 'px)';
+  if (wk) wk.style.transform = 'translateX(' + (Math.sign(steer || 0) * Math.pow(Math.abs(steer || 0), 0.8) * wh.width * 0.36).toFixed(1) + 'px)';
   if (we) { we.classList.toggle('l', (steer || 0) < -0.1); we.classList.toggle('r', (steer || 0) > 0.1); }
   if (isDown && navigator.vibrate && settings.shake) { try { navigator.vibrate(6); } catch (e) { /* ignore */ } }
 }

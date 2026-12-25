@@ -38,7 +38,9 @@ function updateShots(dt) {
         if (heroDodging(h)) { dodgeCredit(h); continue; }
         if (ballistic) { s.hitHero = true; detonate(s); }
         else if (s.k === 'wave') hurtHero(h, sgn(s.vx), 'wave');
-        else { s.gone = true; hurtHero(h, sgn(s.vx), s.k === 'star' ? 'star' : s.aimed ? 'bullet-aimed' : s.y < h.y - 16 ? 'bullet-high' : 'bullet-low'); sparks(s.x, s.y, 3, '#fff2a0'); }
+        else { s.gone = true; const r = hurtHero(h, sgn(s.vx), s.k === 'flame' ? 'flame' : s.k === 'star' ? 'star' : s.aimed ? 'bullet-aimed' : s.y < h.y - 16 ? 'bullet-high' : 'bullet-low');
+          if (r === 'perfect') { s.gone = false; s.foe = false; s.mine = true; s.aimed = false; s.vx = -s.vx * 1.5; s.vy = -s.vy * 1.5; s.t = 0; s.pierce = 0; s.hits = []; }
+          sparks(s.x, s.y, 3, '#fff2a0'); }
       }
       continue;
     }
@@ -454,7 +456,7 @@ function resolveFoeAttacks() {
     const ab = foeAttackBox(e);
     if (!ab || !boxHit(ab, hb)) continue;
     if (dodge) { if (e.kind !== 'dog' || !e.ground) dodgeCredit(h); continue; }
-    hurtHero(h, e.face, e.st + ':' + e.kind);
+    hurtHero(h, sgn(h.x - e.x) || e.face, e.st + ':' + e.kind, e);
     return;
   }
   const b = game.boss;

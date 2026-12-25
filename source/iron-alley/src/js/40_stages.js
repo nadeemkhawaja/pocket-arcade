@@ -13,7 +13,7 @@ const STAGES = [
       { at: 0, foes: [['punk', 'R'], ['punk', 'R']] },
       { at: 300, foes: [['punk', 'R'], ['punk2', 'L'], ['punk', 'R']] },
       { at: 640, foes: [['punk2', 'R'], ['blade', 'R'], ['punk', 'L'], ['punk', 'R']] },
-      { at: 980, foes: [['bruiser', 'R'], ['punk', 'L']] },
+      { at: 980, foes: [['bruiser', 'R'], ['punk', 'L'], ['volt', 'R']] },
       { at: 1316, boss: 'tank', foes: [['punk', 'L'], ['punk2', 'R']] }
     ]
   },
@@ -22,10 +22,10 @@ const STAGES = [
     intro: 'THEIR SHIPMENTS COME IN BY RAIL. SHUT THE YARD DOWN.',
     props: [['drum', 220, 160], ['crate', 380, 192, 'knife'], ['pipe', 600, 150], ['drum', 820, 194], ['crate', 1000, 150, 'food'], ['crate', 1260, 192, 'bat'], ['drum', 1500, 160]],
     waves: [
-      { at: 0, foes: [['punk2', 'R'], ['biker', 'R']] },
-      { at: 320, foes: [['blade', 'R'], ['blade', 'L'], ['punk', 'R']] },
+      { at: 0, foes: [['punk2', 'R'], ['volt', 'R']] },
+      { at: 320, foes: [['blade', 'R'], ['wall', 'R'], ['punk', 'L']] },
       { at: 680, foes: [['biker', 'R'], ['punk2', 'L'], ['bruiser', 'R']], train: true },
-      { at: 1060, foes: [['blade', 'R'], ['biker', 'L'], ['punk', 'R'], ['punk2', 'L']] },
+      { at: 1060, foes: [['wall', 'R'], ['volt', 'L'], ['cinder', 'R'], ['punk2', 'L']] },
       { at: 1416, boss: 'ratchet', foes: [['biker', 'L']] }
     ]
   },
@@ -34,10 +34,10 @@ const STAGES = [
     intro: 'THE FURNACES NEVER SLEEP. NEITHER DO THE GUARDS.',
     props: [['crate', 240, 192, 'soda'], ['pipe', 420, 150], ['drum', 640, 188], ['crate', 860, 150, 'food'], ['drum', 1100, 192], ['crate', 1300, 150, 'oneup'], ['bat', 1500, 190]],
     waves: [
-      { at: 0, foes: [['bruiser', 'R'], ['punk', 'L']] },
-      { at: 340, foes: [['biker', 'R'], ['blade', 'R'], ['punk2', 'L']] },
+      { at: 0, foes: [['cinder', 'R'], ['punk', 'L'], ['punk2', 'R']] },
+      { at: 340, foes: [['wall', 'R'], ['blade', 'R'], ['volt', 'L']] },
       { at: 700, foes: [['bruiser', 'R'], ['bruiser', 'L'], ['blade', 'R']] },
-      { at: 1060, foes: [['biker', 'L'], ['biker', 'R'], ['punk', 'R'], ['blade', 'L']] },
+      { at: 1060, foes: [['wall', 'L'], ['biker', 'R'], ['cinder', 'R'], ['punk', 'L']] },
       { at: 1416, boss: 'forge', foes: [['punk2', 'R'], ['punk', 'L']] }
     ]
   },
@@ -46,19 +46,19 @@ const STAGES = [
     intro: 'THE WARDEN WAITS AT THE TOP. FINISH THIS.',
     props: [['crate', 260, 190, 'food'], ['pipe', 440, 152], ['drum', 700, 190], ['crate', 920, 152, 'knife'], ['crate', 1100, 194, 'food']],
     waves: [
-      { at: 0, foes: [['blade', 'R'], ['biker', 'L'], ['punk2', 'R']] },
-      { at: 330, foes: [['bruiser', 'R'], ['blade', 'L'], ['punk', 'R'], ['punk2', 'L']] },
-      { at: 700, foes: [['biker', 'R'], ['bruiser', 'L'], ['blade', 'R'], ['biker', 'L']] },
+      { at: 0, foes: [['volt', 'R'], ['volt', 'L'], ['punk2', 'R']] },
+      { at: 330, foes: [['bruiser', 'R'], ['cinder', 'L'], ['wall', 'R'], ['punk2', 'L']] },
+      { at: 700, foes: [['wall', 'R'], ['bruiser', 'L'], ['volt', 'R'], ['blade', 'L']] },
       { at: 1116, boss: 'warden', foes: [] }
     ]
   }
 ];
 
 const DIFFS = {
-  easy: { id: 'easy', name: 'EASY', hp: 0.75, dmg: 0.6, pace: 0.75, mob: 1, score: 0.6, blurb: 'GENTLER GANG. MORE ROOM TO LEARN.' },
-  normal: { id: 'normal', name: 'NORMAL', hp: 1, dmg: 1, pace: 1, mob: 2, score: 1, blurb: 'THE ARCADE STANDARD.' },
-  hard: { id: 'hard', name: 'HARD', hp: 1.25, dmg: 1.3, pace: 1.25, mob: 2, score: 1.5, blurb: 'TOUGHER, FASTER, MEANER.' },
-  brutal: { id: 'brutal', name: 'BRUTAL', hp: 1.5, dmg: 1.6, pace: 1.45, mob: 3, score: 2.2, blurb: 'THE WHOLE GANG AT ONCE. NO MERCY.' }
+  easy: { id: 'easy', name: 'EASY', hp: 0.75, dmg: 0.6, pace: 0.75, mob: 1, turns: 1, score: 0.6, blurb: 'GENTLER GANG. MORE ROOM TO LEARN.' },
+  normal: { id: 'normal', name: 'NORMAL', hp: 1, dmg: 1, pace: 1, mob: 2, turns: 2, score: 1, blurb: 'THE ARCADE STANDARD.' },
+  hard: { id: 'hard', name: 'HARD', hp: 1.25, dmg: 1.2, pace: 1.2, mob: 2, turns: 2, score: 1.5, blurb: 'TOUGHER, FASTER, MEANER.' },
+  brutal: { id: 'brutal', name: 'BRUTAL', hp: 1.4, dmg: 1.4, pace: 1.4, mob: 3, turns: 3, score: 2.2, blurb: 'THE WHOLE GANG AT ONCE. NO MERCY.' }
 };
 const LEVELS = ['easy', 'normal', 'hard', 'brutal'];
 

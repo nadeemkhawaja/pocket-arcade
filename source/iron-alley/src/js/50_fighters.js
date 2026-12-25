@@ -131,7 +131,7 @@ function landHit(a, b, A, key) {
   if (A.kd && !(b.boss && Math.random() < 0.35 && A.dmg < 12)) knockDown(b, dir, A.launch || 160, A.push, false);
   else if (!heavyGuard) {
     b.kdCount = (b.kdCount || 0) + 1; b.lastHurtT = game.t;
-    const daze = b.foe && !b.boss && !b.heavy && b.state !== 'held' && (A.daze || b.kdCount >= 2);
+    const daze = b.foe && !b.boss && b.state !== 'held' && (b.heavy ? b.kdCount >= 5 : A.daze || b.kdCount >= 2);
     if (daze) { setSt(b, 'dizzy', 'dizzy'); b.kdCount = 0; b.stun = 1.4; }
     else if (b.state !== 'held' && b.state !== 'pinned') { setSt(b, 'hurt', A.anim === 'kick' || A.anim === 'round' ? 'hurtLow' : 'hurt'); b.stun = A.stun || 0.3; }
     b.vx = dir * (A.push || 20) * (b.heavy ? 0.4 : 1); b.atk = null;
@@ -174,7 +174,7 @@ function updateFighter(f, dt) {
   if ((f.state === 'flung' || f.state === 'fall') && f.thrownBy) for (const o of fighters()) if (o !== f && o !== f.thrownBy && o.foe === f.foe && Math.abs(o.x - f.x) < 30 && Math.abs(o.z - f.z) < DZ_HIT && o.state !== 'down' && o.state !== 'fall') { landHit(f.thrownBy, o, { dmg: 10, kd: true, launch: 160, push: 90, sfx: 'heavy', stop: 0.07 }, 'body'); }
   switch (f.state) {
     case 'hurt': if (f.st >= f.stun) setSt(f, 'idle'); if (game.t - (f.lastHurtT || 0) > 1.2) f.kdCount = 0; break;
-    case 'dizzy': if (f.st > (f.stun || 1.4)) { setSt(f, 'idle'); f.kdCount = 0; } break;
+    case 'dizzy': if (f.st > (f.stun || 1.4)) { f.stun = 0; setSt(f, 'idle'); f.kdCount = 0; } break;
     case 'pinned': if (!f.pinnedBy) setSt(f, 'idle'); break;
     case 'tossed': if (f.tossBy) updateTossed(f, dt); else setSt(f, 'fall', 'fall'); return;
     case 'pitfall': f.h -= 220 * dt; f.alpha = Math.max(0, 1 - f.st * 1.4); if (f.st > 0.8 && !f.pitDone) { f.pitDone = true; pitOut(f); } break;
@@ -368,7 +368,6 @@ function release(h) {
 function toss(h) {
   const t = h.hold;
   h.hold = null; t.heldBy = null;
-  ATK.tossMove = ATK.tossMove || { anim: 'toss', t: [0.16, 0.2, 0.3], r: [0, 0], dmg: 0, push: 0 };
   setSt(h, 'attack', 'toss'); h.atk = 'tossMove'; h.atkHit = new Set(); h.vx = 0;
   setSt(t, 'tossed', 'flung'); t.tossBy = h; t.tossFace = h.face; t.tossX = h.x; t.vx = 0; t.vh = 0; t.atk = null;
   t.lastHitBy = h; t.thrownBy = null;
@@ -384,7 +383,7 @@ function updateTossed(t, dt) {
   t.spinA = -f * Math.PI * 1.1 * u;
   if (u >= 1) {
     t.spinA = 0; t.tossBy = null; t.h = 0;
-    t.hp -= 16 * h.power; t.flash = 0.12; if (t.hp < 0) t.hp = 0;
+    t.hp -= 17 * h.power * (h.def.throwK || 1); t.flash = 0.12; if (t.hp < 0) t.hp = 0;
     t.ko = t.hp <= 0; t.thrownBy = h;
     setSt(t, 'fall', 'fall'); t.vh = 90; t.vx = -f * 120; t.bounce = true; t.face = f;
     game.shake = Math.max(game.shake, 6); game.hitstop = Math.max(game.hitstop, 0.08);

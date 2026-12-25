@@ -358,14 +358,26 @@ const ART = {
     },
     far(g) {
       const y1 = ridgeV(g, LAYER_W, 142, [[2, 52], [5, 18], [9, 7]], true, 4, '#6e84a0', '#a9bbcd', 180);
-      // snow caps and the shaded faces of the peaks
-      g.fillStyle = '#f2f6fa';
-      g.beginPath(); g.moveTo(0, 200);
-      for (let x = 0; x <= LAYER_W; x += 1) { const y = y1(x); g.lineTo(x, y); }
-      for (let x = LAYER_W; x >= 0; x -= 2) { const y = y1(x); g.lineTo(x, Math.min(y + Math.max(0, (112 - y)) * 0.55 + 2 * Math.sin(x * 0.9), 112)); }
-      g.closePath(); g.fill();
-      g.fillStyle = 'rgba(70,92,124,0.32)';
-      for (let x = 0; x < LAYER_W; x += 2) { const y = y1(x), dy = y1(x + 3) - y; if (dy > 0.6) g.fillRect(x, y, 2.2, Math.min(34, 150 - y) * 0.7); }
+      // each peak gets a shaded lee side and a snow cap with a ragged lower edge
+      const peaks = [];
+      for (let x = 2; x < LAYER_W; x++) if (y1(x) < y1(x - 1) && y1(x) <= y1(x + 1) && y1(x) < 124) peaks.push(x);
+      for (const p of peaks) {
+        const top = y1(p); let r = p, l = p;
+        while (r < LAYER_W && y1(r + 1) >= y1(r)) r++;
+        while (l > 0 && y1(l - 1) >= y1(l)) l--;
+        g.fillStyle = lgrad(g, 0, top, 0, 152, [[0, 'rgba(62,84,118,0.5)'], [1, 'rgba(62,84,118,0)']]);
+        g.beginPath(); g.moveTo(p, top);
+        for (let x = p; x <= r; x++) g.lineTo(x, y1(x));
+        g.lineTo(r, 156); g.lineTo(p + (r - p) * 0.3, 156); g.lineTo(p + (r - p) * 0.12, lerp(top, 156, 0.55)); g.lineTo(p + (r - p) * 0.2, lerp(top, 156, 0.3)); g.closePath(); g.fill();
+        const deep = Math.max(5, (134 - top) * 0.42), edge = [];
+        for (let x = l; x <= r; x++) if (y1(x) < top + deep) edge.push(x);
+        if (edge.length < 4) continue;
+        const x0 = edge[0], x1 = edge[edge.length - 1], n = Math.max(4, Math.round((x1 - x0) / 5));
+        g.beginPath(); g.moveTo(x0, y1(x0));
+        for (const x of edge) g.lineTo(x, y1(x));
+        for (let i = n - 1; i > 0; i--) { const x = lerp(x0, x1, i / n); g.lineTo(x, Math.max(y1(x), top + deep * (i % 2 ? 1.12 : 0.62) + h01(x) * 3)); }
+        g.closePath(); g.fillStyle = lgrad(g, x0, 0, x1, 0, [[0, '#ffffff'], [0.5, '#f4f8fc'], [0.56, '#cfdcea'], [1, '#bccde0']]); g.fill();
+      }
       ridgeV(g, LAYER_W, 160, [[3, 22], [7, 9]], true, 5, '#8fa3b8', '#c5d2de', 186);
       hazeBand(g, LAYER_W, 140, 182, '#f2f6fa', 0.55);
     },

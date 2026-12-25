@@ -105,7 +105,7 @@ const MAULER = {
         break;
       case 'raise':
         this.vx = 0;
-        if (this.t > (p2 ? 0.42 : 0.55)) {
+        if (this.t > tw(p2 ? 0.42 : 0.55)) {
           this.st = 'smash'; this.t = 0;
           addShake(5); chip.sfx('boom'); dust(this.x + this.face * 26, GROUND_Y, 8);
           const ix = this.x + this.face * 26;
@@ -127,7 +127,7 @@ const MAULER = {
       case 'prep':
         this.vx = 0; this.face = toward;
         if (Math.floor(this.t * 10) % 3 === 0) dust(this.x - this.face * 8, GROUND_Y, 1);
-        if (this.t > 0.75) { this.st = 'charge'; this.t = 0; }
+        if (this.t > tw(0.75)) { this.st = 'charge'; this.t = 0; }
         break;
       case 'charge':
         this.vx = this.face * 168;

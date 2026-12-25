@@ -39,7 +39,7 @@ const THEMES = {
   },
   aurora: {
     id: 'aurora', seed: 71, night: true, sky: ['#030818', '#0a1a3a', '#12405a', '#2a7a7a'], moon: [0.78, 0.2, 10], stars: true, aurora: true, jag: true, snow: true,
-    far: ['#1a2a4a', '#10203a', '#2a4a6a', '#0c182c'], cloud: ['#1a3a5a', '#12284a'], fog: '#1a4a5a', fogK: 0.7,
+    far: ['#4a6a94', '#1c3450', '#26405e', '#122236'], cloud: ['#1a3a5a', '#12284a'], fog: '#1a4a5a', fogK: 0.7,
     road: ['#2a2e3a', '#262a36'], rumble: ['#5af0c0', '#1a2a3a'], lane: '#e8fff8',
     gl: ['#dfeaf6', '#cfdcec'], gr: ['#dfeaf6', '#cfdcec']
   }
@@ -47,15 +47,15 @@ const THEMES = {
 
 const DIFFS = {
   cruise: { id: 'cruise', name: 'CRUISE', blurb: 'RELAXED CLOCK, LIGHT TRAFFIC, GENTLE RIVALS.', time: 1.3, traffic: 0.7, rival: 0.93, score: 0.6 },
-  sport: { id: 'sport', name: 'SPORT', blurb: 'THE ARCADE STANDARD. EVERY SECOND COUNTS.', time: 1.08, traffic: 1, rival: 0.975, score: 1 },
-  pro: { id: 'pro', name: 'PRO', blurb: 'TIGHT CLOCK, BUSY ROADS, RIVALS WHO FIGHT BACK.', time: 0.95, traffic: 1.25, rival: 1.01, score: 1.5 },
-  legend: { id: 'legend', name: 'LEGEND', blurb: 'NO MARGIN AT ALL. FOR THE FEARLESS.', time: 0.9, traffic: 1.5, rival: 1.04, score: 2.2 }
+  sport: { id: 'sport', name: 'SPORT', blurb: 'THE ARCADE STANDARD. EVERY SECOND COUNTS.', time: 1.16, traffic: 0.95, rival: 0.975, score: 1 },
+  pro: { id: 'pro', name: 'PRO', blurb: 'TIGHT CLOCK, BUSY ROADS, RIVALS WHO FIGHT BACK.', time: 1.0, traffic: 1.15, rival: 1.01, score: 1.5 },
+  legend: { id: 'legend', name: 'LEGEND', blurb: 'NO MARGIN AT ALL. FOR THE FEARLESS.', time: 0.92, traffic: 1.32, rival: 1.045, score: 2.2 }
 };
 const LEVELS = ['cruise', 'sport', 'pro', 'legend'];
 
 const CARS = {
   gt: { id: 'gt', style: 'gt', col: '#e8283c', stripe: null, top: 1, acc: 1, grip: 1, blurb: 'BALANCED. FAST EVERYWHERE.' },
-  muscle: { id: 'muscle', style: 'muscle', col: '#f2b020', stripe: '#14161c', top: 1.07, acc: 0.88, grip: 0.86, blurb: 'HUGE TOP SPEED. SLIDES WIDE.' },
+  muscle: { id: 'muscle', style: 'muscle', col: '#f2b020', stripe: '#14161c', top: 1.08, acc: 0.93, grip: 0.92, blurb: 'HUGE TOP SPEED. SLIDES WIDE.' },
   rally: { id: 'rally', style: 'rally', col: '#2a7af0', stripe: '#ffffff', top: 0.95, acc: 1.18, grip: 1.2, blurb: 'GRIP AND PUNCH OUT OF CORNERS.' }
 };
 const CAR_ORDER = ['gt', 'muscle', 'rally'];
@@ -84,7 +84,7 @@ const STAGES = [
       'check', [150, 5, 80], [110, -5, -60], [130, 5, 60], [120, -6, 40], [100, 0, -80], [150, 5, 60], [120, -5, 60], [130, 4, -60], [140, -5, 80], [110, 6, 0], [130, -4, 60], [120, 0, -40], [120, 0, 0]]
   },
   {
-    id: 'neon', name: 'NEON HARBOR', sub: 'MIDNIGHT RUSH HOUR', theme: 'neon', song: 'neon', traffic: 70, t0: 39, t1: 37,
+    id: 'neon', name: 'NEON HARBOR', sub: 'MIDNIGHT RUSH HOUR', theme: 'neon', song: 'neon', traffic: 64, t0: 42, t1: 41,
     rival: { name: 'NOVA', car: 'gt', col: '#b03aff', pace: 0.93 },
     road: [[100, 0, 0], [220, 0, 0], [130, 5, 0], [180, 0, 20], [130, -5, -20], ['tunnel', 200], [240, 0, 0], [140, 6, 0], [120, -4, 30], [200, 0, -30], [150, -5, 0], [110, 4, 0], [180, 0, 0],
       'check', [140, 5, 0], [220, 0, 30], [140, -6, -30], [130, 4, 0], ['tunnel', 200], [240, 0, 0], [150, -5, 20], [120, 5, -20], [200, 0, 0], [140, 6, 0], [130, -5, 0], [220, 0, 0], [130, 4, 0], [120, 0, 0]]
@@ -123,6 +123,8 @@ function buildTrack(si, diff) {
   const goal = segs.length - 70;
   startN = segs.length; piece(260, 0, 0);            // run-out after the line
   const T = { si, st, th, segs, n: segs.length, len: segs.length * SEG, check, goal, start: 26, cars: [], snowFrom: st.id === 'pine' ? check - 200 : 1e9 };
+  // crash barriers: along the sea wall, and on the outside of every hard bend
+  for (const g of segs) g.rail = g.tun || g.i < 40 ? 0 : st.id === 'coast' && g.curve >= -3 ? -1 : Math.abs(g.curve) >= 3 ? -sgn(g.curve) : 0;
   decorate(T, rnd);
   layHazards(T, rnd, diff);
   layTraffic(T, rnd, diff);
@@ -155,7 +157,7 @@ function decorate(T, rnd) {
   for (let i = 20; i < n; i++) {
     const r = rnd(), s = side(), snow = i > T.snowFrom;
     if (T.segs[i].tun) continue;
-    if (i % 3 === 0 && id !== 'pine') { addSprite(T, i, 'post', 1.16, 150); addSprite(T, i, 'post', -1.16, 150); }
+    if (i % 3 === 0 && id !== 'pine') for (const q of [-1, 1]) if (T.segs[i].rail !== q) addSprite(T, i, 'post', q * 1.16, 150);
     if (id === 'coast') {
       if (i % 6 === 0) addSprite(T, i, 'palm', 1.35 + rnd() * 0.2, 1500, { solid: 0.12 });
       if (i % 30 === 15) addSprite(T, i, 'lamp', 1.24, 1100, { solid: 0.05 });
@@ -170,7 +172,7 @@ function decorate(T, rnd) {
       if (r < 0.06) addSprite(T, i, 'cactus', s * (1.4 + rnd() * 2.2), 800, { solid: 0.1 });
       else if (r < 0.11) addSprite(T, i, 'drybush', s * (1.3 + rnd() * 3), 700);
       else if (r < 0.15) addSprite(T, i, 'rock', s * (1.6 + rnd() * 3), 1300, { solid: 0.28 });
-      else if (r < 0.165) addSprite(T, i, 'mesa', s * (4 + rnd() * 6), 3600);
+      else if (r < 0.165) addSprite(T, i, 'mesa', s * (9 + rnd() * 9), 5200);
       if (i % 420 === 300) addSprite(T, i, 'arch:rock', 0, 5600, { over: true });
       if (i % 190 === 100) addSprite(T, i, 'board:' + Math.floor(rnd() * 8), s * 1.9, 2300, { solid: 0.3 });
     } else if (id === 'pine') {

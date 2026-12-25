@@ -25,9 +25,9 @@ function drawLogo(g, y) {
 }
 
 function controlHint() {
-  if (input.usingTouch || (isTouch && !input.usingPad)) return 'PAD MOVE   A JUMP   B KNIFE   C SPECIAL   D DASH';
-  if (input.usingPad) return 'STICK MOVE   A JUMP   X KNIFE   B SPECIAL   RB DASH';
-  return 'ARROWS MOVE   Z KNIFE   X JUMP   C SPECIAL   V DASH';
+  if (input.usingTouch || (isTouch && !input.usingPad)) return 'PAD MOVE   HOLD GUARD TO BLOCK   DASH ROLLS THROUGH ATTACKS';
+  if (input.usingPad) return 'STICK MOVE   A JUMP   X KNIFE   B SPECIAL   RB DASH   LT GUARD';
+  return 'ARROWS MOVE   Z KNIFE   X JUMP   C SPECIAL   V DASH   E GUARD';
 }
 
 function drawBoot(g) {
@@ -97,7 +97,7 @@ function drawSetup(g) {
   });
   T(g, tips[game.menu], W / 2, 180, C.cyan, { align: 'center', scale: 0.86 });
   T(g, '< BACK', 16, 198, C.dim, { weight: 700 }); hitArea(6, 192, 70, 212, { back: true });
-  T(g, input.usingTouch ? 'TAP A ROW TO CHANGE IT' : 'UP / DOWN CHOOSE   LEFT / RIGHT CHANGE   KNIFE CONFIRM', W - 14, 199, '#6a7a94', { align: 'right', scale: 0.78 });
+  T(g, input.usingTouch ? 'TAP A ROW TO CHANGE IT' : (touchVisible() ? 'TAP TO CHOOSE' : 'UP / DOWN CHOOSE   LEFT / RIGHT CHANGE   KNIFE CONFIRM'), W - 14, 199, '#6a7a94', { align: 'right', scale: 0.78 });
 }
 
 function drawScores(g) {
@@ -114,7 +114,7 @@ function drawScores(g) {
     if (i === 0) drawMedalIcon(g, 62, y + 4, 0.7, true);
     T(g, ranks[i], 72, y, c, { weight: 700, scale: 1.1 }); T(g, pad7(e.s), 132, y, c, { weight: 700, scale: 1.1 }); T(g, e.n, 214, y, c, { weight: 700, scale: 1.1 }); T(g, String(e.st === 4 ? 'ALL' : e.st), 276, y, c, { weight: 700, scale: 1.1 });
   });
-  if (!game.attract && blink(1.4)) T(g, input.usingTouch ? 'TAP TO RETURN' : 'PRESS KNIFE TO RETURN', W / 2, 186, C.ink, { align: 'center', weight: 700 });
+  if (!game.attract && blink(1.4)) T(g, input.usingTouch ? 'TAP TO RETURN' : (touchVisible() ? 'TAP TO RETURN' : 'PRESS KNIFE TO RETURN'), W / 2, 186, C.ink, { align: 'center', weight: 700 });
   if (game.attract) T(g, 'INSERT COURAGE. PRESS START.', W / 2, 186, blink(1.4) ? C.gold : C.dim, { align: 'center', weight: 700 });
 }
 
@@ -129,10 +129,10 @@ function drawHowTo(g) {
     L('CONTROLS', 24, 35, C.cyan, { weight: 700 });
     L('KEYBOARD', 108, 50, C.gold); L('GAMEPAD', 222, 50, C.gold); L('TOUCH', 310, 50, C.gold);
     const rows = [
-      ['MOVE', 'ARROWS / WASD', 'STICK', 'PAD'], ['KNIFE', 'Z  J  F', 'X', 'B'], ['JUMP', 'X  K  SPACE', 'A', 'A'],
-      ['SPECIAL', 'C  L', 'B  Y', 'C'], ['DASH', 'V  Q  SHIFT', 'LB  RB', 'D'], ['PAUSE', 'P  ESC', 'START', 'II']
+      ['MOVE', 'ARROWS / WASD', 'STICK', 'PAD'], ['KNIFE', 'Z  J  F', 'X', 'KNIFE'], ['JUMP', 'X  K  SPACE', 'A', 'JUMP'],
+      ['SPECIAL', 'C  L', 'B  Y', 'SPECIAL'], ['DASH', 'V  Q  SHIFT', 'LB  RB', 'DASH'], ['GUARD', 'E  G', 'LT', 'GUARD'], ['PAUSE', 'P  ESC', 'START', 'II']
     ];
-    rows.forEach((r, i) => { const y = 63 + i * 11.4; L(r[0], 24, y, C.dim); L(r[1], 108, y); L(r[2], 222, y); L(r[3], 310, y); });
+    rows.forEach((r, i) => { const y = 62 + i * 10.4; L(r[0], 24, y, C.dim); L(r[1], 108, y); L(r[2], 222, y); L(r[3], 310, y); });
     L('UP OR DOWN AT A LADDER CLIMBS IT. DOWN CROUCHES.', 24, 138);
     L('DOWN + JUMP DROPS THROUGH A WALKWAY.', 24, 150);
     L('TAP JUMP FOR A HOP, HOLD IT FOR A FULL LEAP.', 24, 162);
@@ -143,7 +143,7 @@ function drawHowTo(g) {
     L('CROUCH + KNIFE HITS LOW: DOGS AND KNEELING GUNNERS.', 24, 75);
     L('CUT A BULLET OR SHURIKEN OUT OF THE AIR: PARRY!', 24, 87);
     L('STRIKE FROM BEHIND FOR A BACKSTAB: A SURE CRITICAL.', 24, 103, C.gold);
-    L('ANY HIT MAY LAND AS A CRITICAL FOR DOUBLE DAMAGE.', 24, 115, C.gold);
+    L('HOLD GUARD TO BLOCK. RAISE IT JUST IN TIME TO TURN THE ATTACK BACK.', 24, 115, C.gold);
     icon('katana', 32, 137); L('KATANA', 46, 132, C.ink, { weight: 700 }); L('LONGER, STRONGER, AND IT REFLECTS SHOTS. 30 SWINGS.', 96, 132, C.dim);
     L('STAB CRATES FOR LOOT. BARRELS BLOW UP!', 24, 152);
     L('FREE CAPTIVES FROM CAGES FOR BONUSES AND GEAR.', 24, 164);
@@ -186,7 +186,7 @@ function drawMedals(g) {
   });
   const un = ['STAGE SELECT: ' + (Math.min(PROG.reached, STAGES.length - 1) + 1) + ' / ' + STAGES.length, 'RAVEN OUTFIT: ' + (outfitOpen('raven') ? 'OPEN' : 'REACH STAGE 3'), 'CRIMSON OUTFIT: ' + (outfitOpen('crimson') ? 'OPEN' : 'FINISH THE MISSION')];
   un.forEach((s, i) => T(g, s, 20 + i * 122, 185, C.cyan, { scale: 0.74, weight: 700 }));
-  if (blink(1.4)) T(g, input.usingTouch ? 'TAP TO RETURN' : 'PRESS KNIFE TO RETURN', W / 2, 199, C.ink, { align: 'center', weight: 700 });
+  if (blink(1.4)) T(g, input.usingTouch ? 'TAP TO RETURN' : (touchVisible() ? 'TAP TO RETURN' : 'PRESS KNIFE TO RETURN'), W / 2, 199, C.ink, { align: 'center', weight: 700 });
 }
 
 function drawOptions(g) {
@@ -216,40 +216,46 @@ function drawIntro(g) {
   drawWorld(g);
   rect(g, 0, -H, W, H * 3, 'rgba(4,6,14,0.74)');
   const t = game.stateT, st = game.st;
+  uiCrop(g, () => {
   const slide = Math.min(1, t / 0.35), e = 1 - (1 - slide) * (1 - slide);
   rect(g, 0, 44, W * e, 0.6, C.red); rect(g, W - W * e, 96, W * e, 0.6, C.red);
   T(g, 'STAGE ' + (game.stageIdx + 1), W / 2 - (1 - e) * 200, 50, C.red, { align: 'center', scale: 1.5, weight: 700 });
-  if (t > 0.3) { const k = Math.min(1, (t - 0.3) / 0.35); g.globalAlpha = k; bigTitle(g, st.name, W / 2 + (1 - k) * 60, 66, 2.6); g.globalAlpha = 1; }
-  if (t > 0.8) { T(g, st.brief[0], W / 2, 106, C.cyan, { align: 'center' }); T(g, st.brief[1], W / 2, 117, C.cyan, { align: 'center' }); }
+  if (t > 0.3) { const k = Math.min(1, (t - 0.3) / 0.35); g.globalAlpha = k; bigTitle(g, st.name, W / 2 + (1 - k) * 60, 66, 2.6, view.port ? { max: 200 } : null); g.globalAlpha = 1; }
+  if (t > 0.8) { T(g, st.brief[0], W / 2, 106, C.cyan, { align: 'center', max: view.port ? 204 : 370 }); T(g, st.brief[1], W / 2, 117, C.cyan, { align: 'center', max: view.port ? 204 : 370 }); }
   if (t > 1.4) T(g, 'TARGET: ' + BOSS_NAMES[st.boss], W / 2, 136, C.gold, { align: 'center', weight: 700 });
   if (t > 1.4) T(g, game.diff.name + (game.invincible ? '   INVINCIBLE' : ''), W / 2, 148, game.invincible ? C.cyan : C.dim, { align: 'center', scale: 0.86, weight: 700 });
   if (t > 1.8 && blink(3)) T(g, 'GET READY', W / 2, 164, C.ink, { align: 'center', scale: 1.7, weight: 700 });
-  T(g, controlHint(), W / 2, 198, '#6a7a94', { align: 'center', scale: 0.8 });
+  if (!view.port) T(g, controlHint(), W / 2, 198, '#6a7a94', { align: 'center', scale: 0.8 });
+  });
 }
 
 function drawClear(g) {
   drawWorld(g);
+  uiCrop(g, () => drawClearInner(g));
+}
+function drawClearInner(g) {
   const t = game.stateT;
   if (t < 3.6) {
     if (t > 0.2) {
       const k = Math.min(1, (t - 0.2) / 0.25);
       g.fillStyle = 'rgba(6,8,18,0.62)'; g.fillRect(0, 66, W, 36);
       rect(g, 0, 66, W, 0.6, C.gold); rect(g, 0, 101.4, W, 0.6, C.gold);
-      bigTitle(g, 'STAGE CLEAR', W / 2, 72 + (1 - k) * 8, 3 * (0.8 + 0.2 * k), { fill: blink(6) ? '#ffd27a' : '#ffffff' });
+      bigTitle(g, 'STAGE CLEAR', W / 2, 72 + (1 - k) * 8, 3 * (0.8 + 0.2 * k), { max: view.port ? 200 : 380, fill: blink(6) ? '#ffd27a' : '#ffffff' });
     }
     return;
   }
   rect(g, 0, -H, W, H * 3, 'rgba(4,6,14,' + Math.min(0.82, (t - 3.6) * 2) + ')');
   bigTitle(g, 'STAGE ' + (game.stageIdx + 1) + ' CLEAR', W / 2, 26, 2.2, { fill: '#ffd27a' });
   T(g, game.st.name, W / 2, 48, C.cyan, { align: 'center', weight: 700 });
-  panel(g, 50, 62, W - 100, 100);
+  const x0 = view.port ? 88 : 50, x1 = W - x0;
+  panel(g, x0, 62, x1 - x0, 100);
   game.tally.forEach((row, i) => {
     if (i > game.tallyIdx) return;
     const y = 70 + i * 16;
-    T(g, row.label, 62, y, C.dim, { weight: 700 });
-    T(g, row.val, 232, y, C.ink, { align: 'right', weight: 700 });
-    if (row.pts) T(g, '+' + row.pts, W - 62, y, C.green, { align: 'right', weight: 700 });
-    else if (row.note) T(g, row.note, W - 62, y, C.gold, { align: 'right', weight: 700 });
+    T(g, row.label, x0 + (view.port ? 6 : 12), y, C.dim, { weight: 700 });
+    T(g, row.val, view.port ? 230 : 232, y, C.ink, { align: 'right', weight: 700 });
+    if (row.pts) T(g, '+' + row.pts, x1 - (view.port ? 6 : 12), y, C.green, { align: 'right', weight: 700 });
+    else if (row.note) T(g, row.note, x1 - (view.port ? 6 : 12), y, C.gold, { align: 'right', weight: 700 });
   });
   T(g, 'SCORE ' + pad7(game.score), W / 2, 148, C.ink, { align: 'center', weight: 700, scale: 1.1 });
   if (game.tallyDone && blink(2)) T(g, game.stageIdx + 1 < STAGES.length ? 'NEXT: ' + STAGES[game.stageIdx + 1].name : 'FINAL REPORT', W / 2, 176, C.gold, { align: 'center', weight: 700 });
@@ -258,19 +264,23 @@ function drawClear(g) {
 function drawContinue(g) {
   drawWorld(g);
   rect(g, 0, -H, W, H * 3, 'rgba(4,6,14,0.74)');
+  uiCrop(g, () => {
   bigTitle(g, 'CONTINUE?', W / 2, 46, 2.6);
   const n = Math.max(0, Math.ceil(game.contT) - 1);
   bigTitle(g, String(n), W / 2, 78, 6, { fill: n <= 3 ? '#ff5a4a' : '#ffd27a', stroke: '#2a0808' });
   if (blink(2)) T(g, input.usingTouch ? 'TAP KNIFE TO CONTINUE' : 'PRESS KNIFE OR START', W / 2, 144, C.ink, { align: 'center', weight: 700 });
   T(g, 'YOUR SCORE STAYS. CONTINUES: ' + game.continues, W / 2, 160, C.dim, { align: 'center' });
   hitArea(0, 0, W, H, { cont: true });
+  });
 }
 
 function drawGameOver(g) {
   drawWorld(g);
   rect(g, 0, -H, W, H * 3, 'rgba(4,6,14,' + Math.min(0.82, game.stateT) + ')');
-  bigTitle(g, 'GAME OVER', W / 2, 78, 4, { fill: '#ff5a4a', stroke: '#2a0808' });
-  T(g, 'SCORE ' + pad7(game.score), W / 2, 124, C.ink, { align: 'center', weight: 700 });
+  uiCrop(g, () => {
+    bigTitle(g, 'GAME OVER', W / 2, 78, 4, { fill: '#ff5a4a', stroke: '#2a0808', max: 200 });
+    T(g, 'SCORE ' + pad7(game.score), W / 2, 124, C.ink, { align: 'center', weight: 700 });
+  });
 }
 
 function drawPause(g) {
@@ -313,6 +323,10 @@ function drawEntry(g) {
 }
 
 function drawEnding(g) {
+  if (view.port) { rect(g, 0, -H * 3, W, H * 4, '#1a2050'); rect(g, 0, H, W, H * 3, '#150e1e'); }
+  uiCrop(g, () => drawEndingInner(g));
+}
+function drawEndingInner(g) {
   // dawn over the mountains
   skyFill(g, [[0, '#1a2050'], [0.45, '#7a4a8a'], [0.75, '#f08a5a'], [1, '#ffd27a']]);
   const sunY = 152 - Math.min(42, game.stateT * 3);

@@ -335,6 +335,10 @@ const HERO_OUTFITS = {
     { hip: 14, lean: -1, ff: [4, 0], bf: [-4, 0], fh: [-5, -22], bh: [4, -15], item: 'star', elbowF: 'down' },
     { hip: 13.5, lean: 2, ff: [5, 0], bf: [-4, 0], fh: [10, -20], bh: [-4, -12] }
   ];
+  H.guard = [
+    { hip: 13, lean: 0.6, ff: [5, 0], bf: [-4.5, 0], fh: [8, -21], bh: [5.5, -17], item: 'knife', ia: -78 },
+    { hip: 12.4, lean: -1.4, ff: [5, 0], bf: [-5.5, 0], fh: [5.5, -20.5], bh: [4, -17], item: 'knife', ia: -92 }
+  ];
   H.flame = [{ hip: 13.6, lean: 1, ff: [5, 0], bf: [-4, 0], fh: [7, -15], bh: [1, -13], item: 'flamer', ia: 0 }];
 
   const S = POSES.soldier;

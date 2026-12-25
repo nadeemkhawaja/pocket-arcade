@@ -122,7 +122,7 @@ function buildWorld() {
   const fill = new T3.DirectionalLight(0xbcd8ff, 0.32);
   fill.position.set(10, 8, 22);
   S.add(fill);
-  world.sun = sun;
+  world.sun = sun; world.hemi = hemi; world.fill = fill;
 
   buildSky();
   buildGround();
@@ -131,6 +131,7 @@ function buildWorld() {
   buildStadium();
   buildBall();
   buildFx();
+  buildVenue();
 }
 
 function buildSky() {
@@ -161,6 +162,7 @@ function buildSky() {
   sunSprite.position.set(-260, 380, 220);
   sunSprite.scale.set(160, 160, 1);
   world.scene.add(sunSprite);
+  world.sunSprite = sunSprite;
 
   const cloudTex = canvasTex(256, 128, (g, w, h) => {
     const blobs = [[70, 78, 46], [118, 60, 56], [168, 74, 44], [198, 86, 30], [42, 90, 28], [128, 88, 48]];
@@ -199,7 +201,7 @@ function buildGround() {
   ground.position.y = -0.03;
   ground.receiveShadow = false;
   world.scene.add(ground);
-  world.groundTex = tex;
+  world.groundTex = tex; world.groundMat = ground.material;
 }
 
 /* ---- court ---------------------------------------------------------------- */
@@ -306,6 +308,7 @@ function setSurface(key) {
   world.lines.material.color.set(surf.line);
   world.markMat.color.setHex(surf.mark);
   world.dustMat.color.setHex(surf.dust);
+  setVenue(key);
 }
 
 /* ---- net -------------------------------------------------------------------- */
@@ -399,12 +402,12 @@ function adBoardTexture(words, bg, fg, accent) {
 function buildStadium() {
   const S = world.scene;
   const q = world.quality;
-  const batch = new BoxBatch();
+  const batch = new BoxBatch(), near = new BoxBatch();   // near: everything behind the player's baseline
   const wallH = 1.35;
   const X = COURT.RUN_X, Z = COURT.RUN_Z;
   // perimeter walls
   batch.add(0, wallH / 2, -Z - 0.15, X * 2 + 0.6, wallH, 0.3, '#17483a');
-  batch.add(0, wallH / 2, Z + 0.15, X * 2 + 0.6, wallH, 0.3, '#17483a');
+  near.add(0, wallH / 2, Z + 0.15, X * 2 + 0.6, wallH, 0.3, '#17483a');
   batch.add(-X - 0.15, wallH / 2, 0, 0.3, wallH, Z * 2, '#17483a');
   batch.add(X + 0.15, wallH / 2, 0, 0.3, wallH, Z * 2, '#17483a');
 
@@ -420,7 +423,7 @@ function buildStadium() {
     const col = i % 2 ? seatA : seatB;
     // ends (behind baselines)
     for (const s of [-1, 1]) {
-      batch.add(0, top / 2, s * (zIn + depth / 2), (X + ext + i * depth) * 2, top, depth, col, tread);
+      (s > 0 ? near : batch).add(0, top / 2, s * (zIn + depth / 2), (X + ext + i * depth) * 2, top, depth, col, tread);
       batch.add(s * (xIn + depth / 2), top / 2, 0, depth, top, Z * 2 + 0.6, col, tread);
     }
     // crowd seats (the end behind the camera stays sparse on lighter devices)
@@ -440,7 +443,7 @@ function buildStadium() {
   // roof rim behind the top rows
   const topH = base + rows * rise;
   for (const s of [-1, 1]) {
-    batch.add(0, topH + 1.1, s * (Z + 0.3 + rows * depth + 0.3), (X + ext + rows * depth) * 2 + 2, 2.2, 0.5, '#e8eef4');
+    (s > 0 ? near : batch).add(0, topH + 1.1, s * (Z + 0.3 + rows * depth + 0.3), (X + ext + rows * depth) * 2 + 2, 2.2, 0.5, '#e8eef4');
     batch.add(s * (X + 0.3 + rows * depth + 0.3), topH + 1.1, 0, 0.5, 2.2, Z * 2 + 2 * rows * depth, '#e8eef4');
   }
   // umpire chair
@@ -458,6 +461,9 @@ function buildStadium() {
   const stands = batch.mesh(standMat);
   stands.receiveShadow = true;
   S.add(stands);
+  const nearStand = near.mesh(standMat);
+  S.add(nearStand);
+  world.standMat = standMat; world.nearStand = nearStand; world.nearShown = true;
 
   // advertising boards on the inner face of the walls
   const boards = world.adTex = [
@@ -468,9 +474,10 @@ function buildStadium() {
   const addBoard = (tex, w, x, z, ry) => {
     const m = new T3.Mesh(new T3.PlaneGeometry(w, 0.95), new T3.MeshStandardMaterial({ map: tex, roughness: 0.55, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.18 }));
     m.position.set(x, 0.62, z); m.rotation.y = ry; S.add(m);
+    return m;
   };
   addBoard(boards[0], X * 2 - 0.4, 0, -Z + 0.005, 0);
-  addBoard(boards[1], X * 2 - 0.4, 0, Z - 0.005, PI);
+  world.nearBoard = addBoard(boards[1], X * 2 - 0.4, 0, Z - 0.005, PI);
   addBoard(boards[2], Z * 2 - 0.6, -X + 0.005, 0, PI / 2);
   addBoard(boards[2], Z * 2 - 0.6, X - 0.005, 0, -PI / 2);
 
@@ -480,20 +487,21 @@ function buildStadium() {
   // floodlight towers
   const towerMat = stdMat('#c9d4de', 0.5, { metalness: 0.4 });
   const lampMat = new T3.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff6d8, emissiveIntensity: 0.9 });
+  const towers = new T3.Group(); S.add(towers); world.towers = towers; world.lampMat = lampMat;
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
       const tx = sx * (X + rows * depth + 4), tz = sz * (Z + rows * depth + 3);
       const tower = new T3.Mesh(new T3.CylinderGeometry(0.22, 0.4, 24, 8), towerMat);
-      tower.position.set(tx, 12, tz); S.add(tower);
+      tower.position.set(tx, 12, tz); towers.add(tower);
       const head = new T3.Mesh(new T3.BoxGeometry(3.4, 1.8, 0.4), towerMat);
       head.position.set(tx, 24.4, tz);
       head.lookAt(0, 6, 0);
-      S.add(head);
+      towers.add(head);
       const lamp = new T3.Mesh(new T3.PlaneGeometry(3.1, 1.5), lampMat);
       lamp.position.copy(head.position);
       lamp.lookAt(0, 6, 0);
       lamp.translateZ(0.21);
-      S.add(lamp);
+      towers.add(lamp);
     }
   }
 
@@ -516,6 +524,7 @@ function buildStadium() {
     crowns.setColorAt(i, tc.set(pick(leafCols)));
   }
   S.add(trunks); S.add(crowns);
+  world.trunks = trunks; world.crowns = crowns;
 
   buildScoreboard(rows, depth, topH);
 }
@@ -564,6 +573,7 @@ function updateCrowd(dt) {
   for (let i = 0; i < c.n; i++) {
     const x = d[i * 5], y = d[i * 5 + 1], z = d[i * 5 + 2], ph = d[i * 5 + 3], ex = d[i * 5 + 4];
     let dy = Math.sin(t * 0.9 + ph) * 0.012;
+    if (!world.nearShown && z > COURT.RUN_Z) dy = -60;
     if (c.excite > 0.02) dy += Math.abs(Math.sin(t * 7.5 * ex + ph)) * 0.24 * c.excite * ex;
     if (c.wave >= 0) {
       const a = Math.atan2(z, x) + PI;

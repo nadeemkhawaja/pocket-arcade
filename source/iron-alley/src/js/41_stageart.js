@@ -279,7 +279,7 @@ function drawStageLive(g, si, camX, back) {
   }
   if (id === 'market') {
     // steam from a grate
-    for (let i = 0; i < 6; i++) { const ph = (t * 0.4 + i / 6) % 1, x = 760 - camX + Math.sin(t + i) * 6; if (x < -40 || x > W + 40) continue; g.globalAlpha = 0.18 * (1 - ph); disc(g, x, 200 - ph * 80, 8 + ph * 20, '#d8d0e0'); }
+    for (let i = 0; i < 6; i++) { const ph = (t * 0.4 + i / 6) % 1, x = 760 - camX + Math.sin(t + i) * 6; if (x < -40 || x > W + 40) continue; g.globalAlpha = 0.32 * (1 - ph); { const r = 14 + ph * 30; g.drawImage(glowSprite('#d8d0e0'), x - r, 200 - ph * 90 - r, r * 2, r * 2); } }
     g.globalAlpha = 1;
   }
   if (id === 'foundry') {

@@ -48,12 +48,13 @@ function layout() {
     // upright phone: zoom in on the action so the picture is taller, as far as the pad below allows
     gy = safe.t + 6;
     const baseH = (vw * H) / W;
-    const dp = $('dpad'), padTop = dp ? dp.getBoundingClientRect().top : 0;
-    const room = (padTop > vh * 0.4 ? padTop : vh * 0.7) - gy - 14;
-    zoom = clamp(room / baseH, 1, 1.85);
+    const dp = $('dpad'), bt = $('btns'), hud = (HUD_P * vw) / PW;
+    const padTop = dp ? Math.min(dp.getBoundingClientRect().top, bt.getBoundingClientRect().top) : 0;
+    const room = (padTop > vh * 0.36 ? padTop : vh * 0.66) - gy - 10 - hud;
+    zoom = clamp(room / baseH, 1, 2.1);
     gh = baseH * zoom;
-    // whatever height is still spare is shared above and below the picture
-    gy += Math.max(0, room - gh) * 0.5;
+    // the score bar sits on top of the picture; spare height is shared around them
+    gy += hud + Math.max(0, room - gh) * 0.4;
   } else if (touchOn) {
     // handheld landscape: the pad lives in side panels, the screen sits between them
     const pad = sizePad(vw, vh, false);
@@ -69,9 +70,11 @@ function layout() {
   const s = Math.min(gw / W, gh / (H * zoom)) * dpr;
   view.scale = s;
   view.zoom = zoom;
+  view.port = touchOn && portrait;
   view.dy = (H * (zoom - 1)) / 2;
   view.ox = Math.round(gx * dpr + (gw * dpr - W * s) / 2);
   view.oy = Math.round(gy * dpr + (gh * dpr - H * zoom * s) / 2);
+  view.top = view.oy / s; view.full = th / s; view.st = (safe.t * dpr) / s; view.sb = (safe.b * dpr) / s;
   document.documentElement.style.setProperty('--game-bottom', Math.round((view.oy + H * zoom * s) / dpr) + 'px');
 }
 function layoutTouch() { layout(); }
@@ -134,6 +137,8 @@ function frame(now) {
   pollInput();
   const tv = touchVisible();
   if (tv !== lastTouchState) { lastTouchState = tv; layout(); }
+  document.body.classList.toggle('menu', MENU_STATES.has(game.state));
+  syncSpecial();
   let steps = 0;
   while (acc >= STEP && steps < 8) {
     if (steps === 0) updateGame(STEP, input.held, takeInput());
@@ -142,6 +147,18 @@ function frame(now) {
   }
   if (steps >= 8) acc = 0;
   renderFrame();
+}
+
+/** The special button names the weapon it will fire and dims when there is none. */
+let specShown = null;
+function syncSpecial() {
+  const h = game.hero, k = h && h.wpn && h.ammo > 0 ? h.wpn : '';
+  if (k === specShown) return;
+  specShown = k;
+  const b = $('bSpecial');
+  if (!b) return;
+  b.classList.toggle('empty', !k);
+  b.querySelector('small').textContent = k ? { tri: 'KNIVES', star: 'STARS', gren: 'GRENADE', rocket: 'ROCKET', flame: 'FLAME' }[k] : 'SPECIAL';
 }
 
 /** If the device can't hold a smooth frame rate, render at a lower resolution. */
@@ -185,7 +202,7 @@ function boot() {
   }
 
   // hooks for automated testing
-  const blank = () => ({ left: false, right: false, up: false, down: false, jump: false, knife: false, special: false, dash: false, start: false, pause: false, back: false, any: false });
+  const blank = () => ({ left: false, right: false, up: false, down: false, jump: false, knife: false, special: false, dash: false, guard: false, start: false, pause: false, back: false, any: false });
   window.__dagger = {
     game, input, chip, settings, STAGES, ETYPES, Chip, SONGS, parseTrack, DIFFS, MEDALS, PROG, MELEE, HERO_OUTFITS, ART, DBG, QUALITY, drawSprite, CHARS,
     setManual(v) { manual = v; game.skipPerks = !!v; },

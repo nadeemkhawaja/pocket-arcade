@@ -127,6 +127,9 @@ body.portrait #btns { bottom: calc(var(--gb) + 40px); }
   color: #c9d2e4; font-family: var(--pix); font-size: 13px; font-weight: 700; letter-spacing: 1px;
   right: var(--gr); top: var(--gt);
 }
+body:not(.driving) .tctl, body:not(.driving) #tPause, body.portrait .brand, body.portrait .grille { display: none !important; }
+#bSpecial.hot { background: radial-gradient(circle at 40% 32%, #ffe08a, #ff6a3a 55%, #a82a10); box-shadow: 0 0 0 3px #ffe08a, 0 0 18px #ff6a3a; }
+body.touch-on.portrait .tctl { opacity: 0.88; }
 body.portrait #tPause { top: auto; right: auto; left: calc(50% - 22px); bottom: calc(var(--gb) + 6px); width: 58px; }
 
 /* landscape: a handheld layout with the pad in side panels; slightly translucent in case it overlaps the screen edge */

@@ -38,7 +38,7 @@ function layout() {
   let gx = 0, gy = 0, gw = vw, gh = vh, zoom = 1;
   if (touchOn && portrait) {
     // upright phone: the race fills the whole screen and the controls float over its lower corners
-    gy = Math.max(0, safe.t);
+    gy = 0;
     const baseH = (vw * H) / W;
     gh = vh - gy;
     zoom = clamp(gh / baseH, 1, 4.6);
@@ -61,6 +61,7 @@ function layout() {
   view.dy = (H * (zoom - 1)) / 2;
   view.ox = Math.round(gx * dpr + (gw * dpr - W * s) / 2);
   view.oy = Math.round(gy * dpr + (gh * dpr - H * zoom * s) / 2);
+  view.port = touchOn && portrait; view.st = (safe.t * dpr) / s; view.sb = (safe.b * dpr) / s;
   document.documentElement.style.setProperty('--game-bottom', Math.round((view.oy + H * zoom * s) / dpr) + 'px');
 }
 function layoutTouch() { layout(); }
@@ -124,6 +125,7 @@ function frame(now) {
   const tv = touchVisible();
   if (tv !== lastTouchState) { lastTouchState = tv; layout(); }
   document.body.classList.toggle('driving', (game.state === 'play' || game.state === 'intro') && !game.demo);
+  syncButtons();
   let steps = 0;
   while (acc >= STEP && steps < 8) {
     if (steps === 0) updateGame(STEP, input.held, takeInput());
@@ -132,6 +134,17 @@ function frame(now) {
   }
   if (steps >= 8) acc = 0;
   renderFrame();
+}
+
+/** The pedals say what they will do right now: brake or drift, nitro ready or empty. */
+let pedal = '';
+function syncButtons() {
+  if (game.state !== 'play' || !input.usingTouch) return;
+  const p = game.p, k = (p.drift ? 'b' : Math.abs(p.steer) > 0.4 && p.speed > MAX_SPEED * 0.5 ? 'd' : 's') + (p.nitro > 0.1 || p.nitroOn ? '1' : '0');
+  if (k === pedal) return;
+  pedal = k;
+  $('bBrake').querySelector('small').textContent = k[0] === 'b' ? 'BOOST' : k[0] === 'd' ? 'DRIFT' : 'BRAKE';
+  $('bBrake').classList.toggle('hot', k[0] !== 's'); $('bNitro').classList.toggle('empty', k[1] === '0');
 }
 
 /** If the device can't hold a smooth frame rate, render at a lower resolution. */
@@ -189,7 +202,7 @@ function boot() {
       }
       if (!quiet) renderFrame();
     },
-    render: renderFrame, newGame, startStage, setState, layout, beginPlay, updateGame, botInput, award, buildTrack, segAt, crash, collect, nearMiss, finishStage, passCheckpoint, nextStage, toTitle, qualifies, kmh
+    render: renderFrame, newGame, startStage, setState, layout, beginPlay, updateGame, botInput, award, buildTrack, segAt, crash, collect, nearMiss, finishStage, passCheckpoint, nextStage, toTitle, qualifies, kmh, DRIFT_TIERS, updatePlayer
   };
 }
 

@@ -14,7 +14,9 @@ const MEDALS = [
   { id: 'coast', name: 'COAST TO COAST', how: 'FINISH ALL FIVE STAGES' },
   { id: 'ghost', name: 'GHOST', how: 'ESCAPE THE POLICE WITHOUT BEING RAMMED' },
   { id: 'credit', name: 'ONE CREDIT', how: 'FINISH THE GAME WITHOUT CONTINUING' },
-  { id: 'legend', name: 'LEGEND', how: 'FINISH THE GAME ON LEGEND' }
+  { id: 'legend', name: 'LEGEND', how: 'FINISH THE GAME ON LEGEND' },
+  { id: 'ultra', name: 'DRIFT KING', how: 'RELEASE 5 ULTRA DRIFTS IN ONE RUN' },
+  { id: 'podium', name: 'ON THE PODIUM', how: 'FINISH ALL FIVE STAGES IN THE TOP 3' }
 ];
 const PROG = Object.assign({ ach: {}, reached: 0, runs: 0 }, store.get('prog', {}));
 function saveProg() { store.set('prog', PROG); }
@@ -85,6 +87,7 @@ function finishStage() {
   const timeBonus = Math.round(g.time * 10) * 200, rivalBonus = PLACE_BONUS[g.place - 1], cleanBonus = g.stageCrash === 0 ? 10000 : 0;
   g.tally = { time: g.time, timeBonus, rivalBonus, cleanBonus, coins: g.coins, t: 0, shown: 0, stageT: g.stageT };
   addScore(timeBonus + rivalBonus + cleanBonus);
+  if (g.place <= 3) { g.stats.podiums = (g.stats.podiums || 0) + 1; if (g.stats.podiums >= 5) award('podium'); }
   if (g.rivalBeat) { g.stats.rivals++; award('giant'); if (g.stats.rivals >= 5) award('unrivaled'); }
   if (g.stageCrash === 0) award('clean');
   if (g.stage === 0) award('breeze');

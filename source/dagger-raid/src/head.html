@@ -104,7 +104,7 @@ body.portrait #dpad { bottom: calc(var(--gb) + 40px); }
 }
 
 /* arcade layout: KNIFE and JUMP on the bottom row, SPECIAL and DASH staggered above them */
-#btns { position: absolute; right: var(--gr); bottom: calc(var(--gb) + 6px); width: calc(var(--bk) * 2 + 12px); height: calc(var(--bk) * 1.3 + var(--bj) + 12px); pointer-events: none; }
+#btns { position: absolute; right: var(--gr); bottom: calc(var(--gb) + 6px); width: calc(var(--bk) * 2 + 12px); height: calc(var(--bk) + var(--bs) * 2 + 24px); pointer-events: none; }
 body.portrait #btns { bottom: calc(var(--gb) + 40px); }
 .tbtn {
   position: absolute; border-radius: 50%; border: 0; padding: 0; margin: 0; pointer-events: auto; touch-action: none;
@@ -112,12 +112,16 @@ body.portrait #btns { bottom: calc(var(--gb) + 40px); }
   box-shadow: inset 0 -5px 0 rgba(0,0,0,0.35), 0 4px 0 rgba(0,0,0,0.55);
   transition: transform 50ms linear, filter 50ms linear;
 }
-.tbtn b { font-size: 20px; font-weight: 700; text-shadow: 0 2px 0 rgba(0,0,0,0.45); }
-.tbtn small { font-size: 10px; letter-spacing: 1px; font-weight: 600; opacity: 0.92; }
+.tbtn svg { width: 40%; height: auto; justify-self: center; fill: currentColor; filter: drop-shadow(0 1.5px 0 rgba(0,0,0,0.4)); }
+#bSpecial.empty { filter: saturate(0.3) brightness(0.62); }
+#bGuard { width: var(--bs); height: var(--bs); left: calc((var(--bk) - var(--bs)) / 2); bottom: calc(var(--bk) + var(--bs) + 24px); background: radial-gradient(circle at 40% 32%, #8af0b0, #35b066 55%, #17653a); }
+.tbtn small { font-size: 11px; letter-spacing: 1px; font-weight: 600; opacity: 0.92; }
 .tbtn.on { transform: translateY(3px) scale(0.96); filter: brightness(1.25); box-shadow: inset 0 -2px 0 rgba(0,0,0,0.35), 0 1px 0 rgba(0,0,0,0.55); }
 #bKnife { width: var(--bk); height: var(--bk); left: 0; bottom: 0; background: radial-gradient(circle at 40% 32%, #ff6a58, var(--knife) 55%, var(--knife-deep)); }
 #bJump { width: var(--bk); height: var(--bk); right: 0; bottom: calc(var(--bk) * 0.3); background: radial-gradient(circle at 40% 32%, #ffd86a, var(--jump) 55%, var(--jump-deep)); color: #2a1c00; }
-#bJump b { text-shadow: none; }
+#bJump svg { filter: none; }
+body.menu #touch { visibility: hidden; }
+body.menu #touch * { pointer-events: none !important; }
 #bDash { width: var(--bj); height: var(--bj); right: calc((var(--bk) - var(--bj)) / 2); bottom: calc(var(--bk) * 1.3 + 10px); background: radial-gradient(circle at 40% 32%, #b8a4ff, var(--dash) 55%, var(--dash-deep)); }
 #bSpecial { width: var(--bs); height: var(--bs); left: calc((var(--bk) - var(--bs)) / 2); bottom: calc(var(--bk) + 12px); background: radial-gradient(circle at 40% 32%, #6ad8f0, var(--spec) 55%, var(--spec-deep)); }
 

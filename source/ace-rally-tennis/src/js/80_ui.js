@@ -259,6 +259,7 @@ const ui = {
     this.hudOn = !demo;
     $('hud').hidden = demo;
     $('touch').hidden = demo || g.cfg.controls !== 'touch';
+    $('power').classList.toggle('touch', g.cfg.controls === 'touch');
     this.camShown = !demo && g.cfg.controls === 'webcam' && settings.camPreview;
     $('camMini').hidden = !this.camShown;
     $('prompt').classList.toggle('touch-on', !demo && g.cfg.controls === 'touch');
@@ -454,6 +455,7 @@ const ui = {
     sw('setMusic', 'music');
     sw('setVoice', 'voice');
     sw('setShake', 'shake');
+    sw('setReplays', 'replays');
     sw('setPreview', 'camPreview', () => {
       this.camShown = !!(game.cfg && game.cfg.controls === 'webcam' && game.mode !== 'demo' && settings.camPreview);
       $('camMini').hidden = !this.camShown || !this.hudOn;
