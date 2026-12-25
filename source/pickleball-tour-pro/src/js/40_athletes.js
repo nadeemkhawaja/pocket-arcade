@@ -3,26 +3,51 @@
    Same rig fields as before (mesh, bodyRoot, torso, legL/legR, domArm/offArm with
    shoulder/elbow/hand, ponytailPivot) so the rest of the game drives them unchanged.
    ============================================================================ */
-function createProPaddleMesh(accentHex = 0x00ffa3) {
-  const g = new THREE.Group();
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.03, 0.2, 10),
-    new THREE.MeshStandardMaterial({ color: 0x1b1f27, roughness: 0.8 }));
-  g.add(handle);
-  const w = 0.16, h = 0.21, r = 0.06;
-  const s = new THREE.Shape();
-  s.moveTo(-w + r, -h); s.lineTo(w - r, -h); s.quadraticCurveTo(w, -h, w, -h + r); s.lineTo(w, h - r);
-  s.quadraticCurveTo(w, h, w - r, h); s.lineTo(-w + r, h); s.quadraticCurveTo(-w, h, -w, h - r); s.lineTo(-w, -h + r);
-  s.quadraticCurveTo(-w, -h, -w + r, -h);
-  const bladeGeo = new THREE.ExtrudeGeometry(s, { depth: 0.018, bevelEnabled: true, bevelSegments: 2, steps: 1, bevelSize: 0.008, bevelThickness: 0.008 });
-  bladeGeo.center();
-  const faceMat = new THREE.MeshStandardMaterial({ map: paddleTex, roughness: 0.35, metalness: 0.15 });
-  const rimMat = new THREE.MeshStandardMaterial({ color: accentHex, roughness: 0.4 });
-  const blade = new THREE.Mesh(bladeGeo, [faceMat, rimMat]);
-  blade.position.y = 0.31;
-  blade.castShadow = true;
-  g.add(blade);
-  g.rotation.z = -Math.PI / 2;
-  g.position.set(0.06, -0.06, 0.08);
+/** The outline of a real paddle, `d` metres inside the edge: narrow throat, gently flared sides, round shoulders. */
+function paddleOutline(d) {
+  const W = 0.128 - d, T = 0.43 - d, B = 0.075 + d * 1.6, n = 0.026 - d * 0.3, s = new THREE.Shape();
+  s.moveTo(-n, B);
+  s.bezierCurveTo(-n - 0.012, B + 0.05, -W + 0.004, B + 0.035, -W + 0.004, B + 0.115);
+  s.lineTo(-W, T - 0.085);
+  s.bezierCurveTo(-W, T - 0.022, -W + 0.042, T - 0.002, 0, T);
+  s.bezierCurveTo(W - 0.042, T - 0.002, W, T - 0.022, W, T - 0.085);
+  s.lineTo(W - 0.004, B + 0.115);
+  s.bezierCurveTo(W - 0.004, B + 0.035, n + 0.012, B + 0.05, n, B);
+  s.lineTo(-n, B);
+  return s;
+}
+
+/** A paddle held in a closed fist. The group turns about the wrist; +y runs up the paddle, +z is the hitting face. */
+function createProPaddleMesh(accentHex, skinMat) {
+  const g = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: 0x12161f, roughness: 0.55 });
+  const wrap = new THREE.MeshStandardMaterial({ color: 0xe9ebee, roughness: 0.85 });
+  // handle: slightly oval, wrapped in light tape, with a flared end cap
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.022, 0.17, 12), wrap);
+  handle.scale.z = 0.8; handle.position.y = 0.015; g.add(handle);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.028, 0.02, 12), dark);
+  cap.scale.z = 0.85; cap.position.y = -0.075; g.add(cap);
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.014, 12), dark);
+  collar.scale.z = 0.85; collar.position.y = 0.082; g.add(collar);
+  // edge guard, then a thin printed skin on each side
+  const edge = new THREE.Mesh(new THREE.ExtrudeGeometry(paddleOutline(0.003), { depth: 0.014, curveSegments: 10, bevelEnabled: true, bevelSegments: 2, steps: 1, bevelSize: 0.003, bevelThickness: 0.003 }), dark);
+  edge.position.z = -0.007; edge.castShadow = true; g.add(edge);
+  const faceMat = new THREE.MeshStandardMaterial({ map: createPaddleTexture(accentHex), roughness: 0.5 });
+  for (const side of [1, -1]) {
+    const geo = new THREE.ShapeGeometry(paddleOutline(0.011), 10), pos = geo.attributes.position, uv = geo.attributes.uv;
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, 0.5 + pos.getX(i) / 0.256, (pos.getY(i) - 0.075) / 0.355);
+    const skin = new THREE.Mesh(geo, faceMat);
+    skin.position.z = side * 0.0108; if (side < 0) skin.rotation.y = Math.PI;
+    g.add(skin);
+  }
+  // the fist: palm behind the handle, four fingers wrapped round it, thumb across the front
+  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 10), skinMat);
+  palm.scale.set(0.85, 1.05, 0.8); palm.position.set(0.012, 0, 0); g.add(palm);
+  for (let f = 0; f < 4; f++) {
+    const finger = new THREE.Mesh(new THREE.TorusGeometry(0.0275, 0.0115, 6, 12), skinMat);
+    finger.rotation.x = Math.PI / 2; finger.position.y = -0.03 + f * 0.0195; g.add(finger);
+  }
+  const thumb = new THREE.Mesh(new THREE.CylinderGeometry(0.0105, 0.012, 0.055, 7), skinMat);
+  thumb.rotation.z = 0.9; thumb.position.set(-0.008, 0.044, 0.026); g.add(thumb);
   return g;
 }
 
@@ -130,10 +155,11 @@ function buildStylizedAthlete(opts) {
     const shorts = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.2, 0.18, 14), botMat));
     shorts.scale.z = 0.8; shorts.position.y = 0.0;
     torso.add(shorts);
-    [-0.1, 0.1].forEach(sx => {
-      const leg = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.105, 0.24, 12), botMat));
-      leg.position.set(sx, -0.14, 0);
-      torso.add(leg);
+    // each trouser leg rides on its own thigh, so the knees never poke through
+    [legL, legR].forEach((hip) => {
+      const leg = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.112, 0.25, 14), botMat));
+      leg.position.y = -0.115; hip.add(leg);
+      hip.add(new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 10), botMat));
     });
   }
 
@@ -231,8 +257,9 @@ function buildStylizedAthlete(opts) {
   torso.add(armR.shoulder, armL.shoulder);
   const domArm = isPlayerSide ? armR : armL;
   const offArm = isPlayerSide ? armL : armR;
-  const paddle = createProPaddleMesh(primaryHex);
-  if (!isPlayerSide) paddle.rotation.z = Math.PI / 2;
+  // the playing hand is a fist that belongs to the paddle, so grip and paddle always turn together
+  domArm.hand.children.slice().forEach((m) => { domArm.hand.remove(m); m.geometry.dispose(); });
+  const paddle = createProPaddleMesh(primaryHex, skinMat);
   domArm.hand.add(paddle);
 
   // the marker under the feet: a dashed ring for your side, a faint one for the opponents
@@ -250,7 +277,7 @@ function buildStylizedAthlete(opts) {
   domArm.shoulder.rotation.order = 'YXZ'; root.scale.setScalar(1.12);
   scene.add(root);
   return {
-    id: ++athleteCount, vx: 0, vz: 0, prep: 0, prepHand: 1, swingHand: 1, mood: null, mesh: root, bodyRoot, torso, legL, legR, domArm, offArm, ponytailPivot, isPlayerSide,
+    id: ++athleteCount, vx: 0, vz: 0, prep: 0, prepHand: 1, swingHand: 1, mood: null, mesh: root, bodyRoot, torso, legL, legR, domArm, offArm, paddle, ponytailPivot, isPlayerSide,
     hipY: HIP, head: headPivot, cycle: 0, swing: 0, swingType: 'drive', prevVx: 0
   };
 }
@@ -267,7 +294,7 @@ const userConfig = {
 
 function rebuildAthletes() {
   [pUser, pPartner, pCPU1, pCPU2].forEach(p => {
-    if (p && p.mesh) { scene.remove(p.mesh); p.mesh.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); for (const m of [].concat(o.material)) { if (m.map && m.map !== paddleTex) m.map.dispose(); m.dispose(); } } }); }
+    if (p && p.mesh) { scene.remove(p.mesh); p.mesh.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); for (const m of [].concat(o.material)) { if (m.map) m.map.dispose(); m.dispose(); } } }); }
   });
 
   userConfig.gender = opts.gender; userConfig.primaryHex = KITS[opts.kit][1]; userConfig.secondaryHex = KITS[opts.kit][2];

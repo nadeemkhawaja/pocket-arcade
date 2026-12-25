@@ -2,7 +2,37 @@
    8. MOTION: running, the ready stance, a coiled wind-up, forehands and
    backhands, celebrations, the crowd, and the camera
    ============================================================================ */
-function animateAthlete(a, dt) {
+/* The wrist. Each pose says where the paddle should point and where its face should look in the world, so
+   the face meets the ball squarely whatever the arm is doing. `out` is toward the playing-hand side. */
+const wr = { m: new THREE.Matrix4(), q: new THREE.Quaternion(), p: new THREE.Quaternion(), arm: new THREE.Vector3(), x: new THREE.Vector3(), y: new THREE.Vector3(), z: new THREE.Vector3() };
+function aimPaddle(a, dt) {
+  const sgn = a.isPlayerSide ? 1 : -1, hand = a.domArm.hand;
+  hand.updateWorldMatrix(true, false); hand.getWorldQuaternion(wr.p);
+  wr.arm.set(0, -1, 0).applyQuaternion(wr.p);
+  // out, up, toward the net, share of the forearm line; then the face: out, up, net
+  let P = [-0.3, 1, 0.12, 0.25], F = [0, 0.05, 1], k = 12;
+  if (a.mood === 'win') P = [0, 1, 0, 0.6];
+  else if (a.mood === 'lose') { P = [0.15, -1, 0.1, 0.8]; F = [1, 0, 0.5]; }
+  else if (a.swing > 0) {
+    const u = 1 - a.swing / 0.66, h = a.swingHand || 1, t = clampN((u - 0.12) / 0.45, 0, 1); k = 26;
+    if (a.swingType === 'dink') { P = [h * 0.95, -0.35 + t * 0.5, 0.25, 0.35]; F = [0, 0.4, 1]; }
+    else if (a.swingType === 'erne') { P = [0.1, 1 - t * 1.1, 0.25 + t * 0.7, 0.6]; F = [0, -0.25 - t * 0.6, 1 - t * 0.5]; }
+    else if (a.swingType === 'lob') { P = [h * 0.8 * (1 - t), -0.3 + t * 1.3, 0.3, 0.4]; F = [0, 0.65 - t * 0.3, 1]; }
+    else { P = [h * (1 - t * 1.5), 0.1 + t * 0.85, 0.15, 0.3]; F = [-h * t * 0.7, 0.08, 1]; }
+  } else if (a.prep > 0.05) {
+    const w = a.prep, h = a.prepHand || 1;
+    P = [-0.3 + w * (h * 0.95 + 0.3), 1 - w * 0.6, 0.12 - w * 0.4, 0.25]; F = [h * w * 0.5, 0.05, 1]; k = 16;
+  }
+  wr.y.set(P[0] * sgn, P[1], -P[2] * sgn).normalize().addScaledVector(wr.arm, P[3]).normalize();
+  wr.z.set(F[0] * sgn, F[1], -F[2] * sgn); wr.z.addScaledVector(wr.y, -wr.z.dot(wr.y)).normalize();
+  wr.x.crossVectors(wr.y, wr.z);
+  wr.q.setFromRotationMatrix(wr.m.makeBasis(wr.x, wr.y, wr.z)).premultiply(wr.p.invert());
+  a.paddle.quaternion.slerp(wr.q, Math.min(1, dt * k));
+}
+
+function animateAthlete(a, dt) { poseAthlete(a, dt); aimPaddle(a, dt); }
+
+function poseAthlete(a, dt) {
   const sgn = a.isPlayerSide ? 1 : -1, vx = a.vx || 0, vz = a.vz || 0, spd = Math.hypot(vx, vz), HIP = a.hipY;
   const kL = a.legL.userData.knee, kR = a.legR.userData.knee, ease = (c, t, k) => c + (t - c) * Math.min(1, dt * k);
   if (Math.abs(vx - a.prevVx) > 3.2 && gs.active && Math.random() < 0.25) sfx.playSneakerSqueak();
@@ -45,7 +75,7 @@ function animateAthlete(a, dt) {
   if (a.swing > 0) {
     // contact happens at the start; the arm whips through, across and up
     a.swing = Math.max(0, a.swing - dt * 1.9); const u = 1 - a.swing / 0.66, thru = Math.sin(Math.min(1, u * 1.9) * Math.PI / 2), back = u > 0.6 ? (u - 0.6) / 0.4 : 0, h = a.swingHand || 1, k = 1 - back;
-    if (a.swingType === 'dink') { D.shoulder.rotation.set(sgn * (0.5 + thru * 0.7 * k), 0, 0); D.elbow.rotation.set(sgn * 0.35, 0, 0); a.torso.rotation.y = h * 0.12 * k; a.bodyRoot.position.y = Math.min(a.bodyRoot.position.y, HIP - 0.2); }
+    if (a.swingType === 'dink') { D.shoulder.rotation.set(sgn * (0.5 + thru * 0.7 * k), h < 0 ? 0.95 * k : 0, 0); D.elbow.rotation.set(sgn * 0.35, 0, 0); a.torso.rotation.y = h * 0.12 * k; a.bodyRoot.position.y = Math.min(a.bodyRoot.position.y, HIP - 0.2); }
     else if (a.swingType === 'erne' || a.swingType === 'lob') {
       const over = a.swingType === 'erne'; D.shoulder.rotation.set(sgn * (over ? 2.9 - thru * 2.2 * k : 0.2 + thru * 2.3 * k), 0, -sgn * thru * 0.3 * k); D.elbow.rotation.set(sgn * (over ? 0.5 * (1 - thru) : 0.3), 0, 0);
       a.torso.rotation.x = -sgn * (over ? 0.1 + thru * 0.35 * k : 0.05); a.torso.rotation.y = (-0.4 + thru * 0.8) * k; if (over) a.bodyRoot.position.y = HIP + Math.sin(Math.min(1, u * 1.6) * Math.PI) * 0.28;

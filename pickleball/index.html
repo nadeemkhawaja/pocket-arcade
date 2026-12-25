@@ -313,7 +313,7 @@ class TourAudio {
 const sfx = new TourAudio();
 
 /* ============================================================================
-   2. PROCEDURAL TEXTURES (FACES, CARBON PADDLE, SKY DOMES, 3D JUMBOTRON)
+   2. PROCEDURAL TEXTURES (FACES, PADDLE ART, SKY DOMES, 3D JUMBOTRON)
    ============================================================================ */
 function createStylizedFaceTexture(skinColorHex, isFemale) {
   const c = document.createElement('canvas');
@@ -403,36 +403,29 @@ function createStylizedFaceTexture(skinColorHex, isFemale) {
   return tex;
 }
 
-function createCarbonPaddleTexture() {
+/** Paddle face art: the kit colour over a carbon throat, split on a diagonal, with a fine white keyline. */
+function createPaddleTexture(hex) {
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#111622';
-  ctx.fillRect(0, 0, 256, 256);
-
-  // Carbon-Fiber Diagonal Weave
-  ctx.strokeStyle = 'rgba(255,255,255,0.09)';
-  ctx.lineWidth = 3;
-  for (let i = -256; i < 512; i += 12) {
-    ctx.beginPath();
-    ctx.moveTo(i, 0);
-    ctx.lineTo(i + 256, 256);
-    ctx.stroke();
-  }
-  // Neon Tour Target Graphics
-  ctx.strokeStyle = '#00ffa3';
-  ctx.lineWidth = 6;
-  ctx.strokeRect(48, 42, 160, 172);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '900 32px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('PRO TOUR', 128, 128);
-  ctx.fillStyle = '#00e1ff';
-  ctx.font = '800 18px sans-serif';
-  ctx.fillText('CARBON 16MM', 128, 154);
-
-  return new THREE.CanvasTexture(c);
+  c.width = 256; c.height = 352;
+  const x = c.getContext('2d'), col = '#' + hex.toString(16).padStart(6, '0');
+  x.fillStyle = col; x.fillRect(0, 0, 256, 352);
+  const g = x.createLinearGradient(0, 0, 256, 300);
+  g.addColorStop(0, 'rgba(255,255,255,0.08)'); g.addColorStop(0.55, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,0.2)');
+  x.fillStyle = g; x.fillRect(0, 0, 256, 352);
+  x.fillStyle = '#151a24';
+  x.beginPath(); x.moveTo(0, 236); x.lineTo(256, 150); x.lineTo(256, 352); x.lineTo(0, 352); x.fill();
+  x.save(); x.clip();
+  x.strokeStyle = 'rgba(255,255,255,0.08)'; x.lineWidth = 3;
+  for (let i = -352; i < 256; i += 12) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 352, 352); x.stroke(); }
+  x.restore();
+  x.strokeStyle = '#ffffff'; x.lineWidth = 11;
+  x.beginPath(); x.moveTo(-6, 222); x.lineTo(262, 132); x.stroke();
+  const light = ((hex >> 16) * 0.3 + ((hex >> 8) & 255) * 0.59 + (hex & 255) * 0.11) > 150;
+  x.fillStyle = light ? '#151a24' : '#ffffff'; x.textAlign = 'center'; x.font = '900 58px "Saira Condensed", Impact, sans-serif';
+  x.save(); x.translate(128, 112); x.rotate(-0.32); x.fillText('ARCADE', 0, 0); x.restore();
+  const t = new THREE.CanvasTexture(c);
+  t.anisotropy = 4;
+  return t;
 }
 
 function createWiffleBallTexture() {
@@ -486,7 +479,6 @@ function updateJumbotronScreen(headline = 'WELCOME TO CENTER COURT') {
   jumboTexture.needsUpdate = true;
 }
 
-const paddleTex = createCarbonPaddleTexture();
 const ballTex = createWiffleBallTexture();
 
 /* ============================================================================
@@ -1458,26 +1450,51 @@ function buildVenueEnvironment(venueType = 'stadium') {
    Same rig fields as before (mesh, bodyRoot, torso, legL/legR, domArm/offArm with
    shoulder/elbow/hand, ponytailPivot) so the rest of the game drives them unchanged.
    ============================================================================ */
-function createProPaddleMesh(accentHex = 0x00ffa3) {
-  const g = new THREE.Group();
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.03, 0.2, 10),
-    new THREE.MeshStandardMaterial({ color: 0x1b1f27, roughness: 0.8 }));
-  g.add(handle);
-  const w = 0.16, h = 0.21, r = 0.06;
-  const s = new THREE.Shape();
-  s.moveTo(-w + r, -h); s.lineTo(w - r, -h); s.quadraticCurveTo(w, -h, w, -h + r); s.lineTo(w, h - r);
-  s.quadraticCurveTo(w, h, w - r, h); s.lineTo(-w + r, h); s.quadraticCurveTo(-w, h, -w, h - r); s.lineTo(-w, -h + r);
-  s.quadraticCurveTo(-w, -h, -w + r, -h);
-  const bladeGeo = new THREE.ExtrudeGeometry(s, { depth: 0.018, bevelEnabled: true, bevelSegments: 2, steps: 1, bevelSize: 0.008, bevelThickness: 0.008 });
-  bladeGeo.center();
-  const faceMat = new THREE.MeshStandardMaterial({ map: paddleTex, roughness: 0.35, metalness: 0.15 });
-  const rimMat = new THREE.MeshStandardMaterial({ color: accentHex, roughness: 0.4 });
-  const blade = new THREE.Mesh(bladeGeo, [faceMat, rimMat]);
-  blade.position.y = 0.31;
-  blade.castShadow = true;
-  g.add(blade);
-  g.rotation.z = -Math.PI / 2;
-  g.position.set(0.06, -0.06, 0.08);
+/** The outline of a real paddle, `d` metres inside the edge: narrow throat, gently flared sides, round shoulders. */
+function paddleOutline(d) {
+  const W = 0.128 - d, T = 0.43 - d, B = 0.075 + d * 1.6, n = 0.026 - d * 0.3, s = new THREE.Shape();
+  s.moveTo(-n, B);
+  s.bezierCurveTo(-n - 0.012, B + 0.05, -W + 0.004, B + 0.035, -W + 0.004, B + 0.115);
+  s.lineTo(-W, T - 0.085);
+  s.bezierCurveTo(-W, T - 0.022, -W + 0.042, T - 0.002, 0, T);
+  s.bezierCurveTo(W - 0.042, T - 0.002, W, T - 0.022, W, T - 0.085);
+  s.lineTo(W - 0.004, B + 0.115);
+  s.bezierCurveTo(W - 0.004, B + 0.035, n + 0.012, B + 0.05, n, B);
+  s.lineTo(-n, B);
+  return s;
+}
+
+/** A paddle held in a closed fist. The group turns about the wrist; +y runs up the paddle, +z is the hitting face. */
+function createProPaddleMesh(accentHex, skinMat) {
+  const g = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: 0x12161f, roughness: 0.55 });
+  const wrap = new THREE.MeshStandardMaterial({ color: 0xe9ebee, roughness: 0.85 });
+  // handle: slightly oval, wrapped in light tape, with a flared end cap
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.022, 0.17, 12), wrap);
+  handle.scale.z = 0.8; handle.position.y = 0.015; g.add(handle);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.028, 0.02, 12), dark);
+  cap.scale.z = 0.85; cap.position.y = -0.075; g.add(cap);
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.014, 12), dark);
+  collar.scale.z = 0.85; collar.position.y = 0.082; g.add(collar);
+  // edge guard, then a thin printed skin on each side
+  const edge = new THREE.Mesh(new THREE.ExtrudeGeometry(paddleOutline(0.003), { depth: 0.014, curveSegments: 10, bevelEnabled: true, bevelSegments: 2, steps: 1, bevelSize: 0.003, bevelThickness: 0.003 }), dark);
+  edge.position.z = -0.007; edge.castShadow = true; g.add(edge);
+  const faceMat = new THREE.MeshStandardMaterial({ map: createPaddleTexture(accentHex), roughness: 0.5 });
+  for (const side of [1, -1]) {
+    const geo = new THREE.ShapeGeometry(paddleOutline(0.011), 10), pos = geo.attributes.position, uv = geo.attributes.uv;
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, 0.5 + pos.getX(i) / 0.256, (pos.getY(i) - 0.075) / 0.355);
+    const skin = new THREE.Mesh(geo, faceMat);
+    skin.position.z = side * 0.0108; if (side < 0) skin.rotation.y = Math.PI;
+    g.add(skin);
+  }
+  // the fist: palm behind the handle, four fingers wrapped round it, thumb across the front
+  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 10), skinMat);
+  palm.scale.set(0.85, 1.05, 0.8); palm.position.set(0.012, 0, 0); g.add(palm);
+  for (let f = 0; f < 4; f++) {
+    const finger = new THREE.Mesh(new THREE.TorusGeometry(0.0275, 0.0115, 6, 12), skinMat);
+    finger.rotation.x = Math.PI / 2; finger.position.y = -0.03 + f * 0.0195; g.add(finger);
+  }
+  const thumb = new THREE.Mesh(new THREE.CylinderGeometry(0.0105, 0.012, 0.055, 7), skinMat);
+  thumb.rotation.z = 0.9; thumb.position.set(-0.008, 0.044, 0.026); g.add(thumb);
   return g;
 }
 
@@ -1585,10 +1602,11 @@ function buildStylizedAthlete(opts) {
     const shorts = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.2, 0.18, 14), botMat));
     shorts.scale.z = 0.8; shorts.position.y = 0.0;
     torso.add(shorts);
-    [-0.1, 0.1].forEach(sx => {
-      const leg = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.105, 0.24, 12), botMat));
-      leg.position.set(sx, -0.14, 0);
-      torso.add(leg);
+    // each trouser leg rides on its own thigh, so the knees never poke through
+    [legL, legR].forEach((hip) => {
+      const leg = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.112, 0.25, 14), botMat));
+      leg.position.y = -0.115; hip.add(leg);
+      hip.add(new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 10), botMat));
     });
   }
 
@@ -1686,8 +1704,9 @@ function buildStylizedAthlete(opts) {
   torso.add(armR.shoulder, armL.shoulder);
   const domArm = isPlayerSide ? armR : armL;
   const offArm = isPlayerSide ? armL : armR;
-  const paddle = createProPaddleMesh(primaryHex);
-  if (!isPlayerSide) paddle.rotation.z = Math.PI / 2;
+  // the playing hand is a fist that belongs to the paddle, so grip and paddle always turn together
+  domArm.hand.children.slice().forEach((m) => { domArm.hand.remove(m); m.geometry.dispose(); });
+  const paddle = createProPaddleMesh(primaryHex, skinMat);
   domArm.hand.add(paddle);
 
   // the marker under the feet: a dashed ring for your side, a faint one for the opponents
@@ -1705,7 +1724,7 @@ function buildStylizedAthlete(opts) {
   domArm.shoulder.rotation.order = 'YXZ'; root.scale.setScalar(1.12);
   scene.add(root);
   return {
-    id: ++athleteCount, vx: 0, vz: 0, prep: 0, prepHand: 1, swingHand: 1, mood: null, mesh: root, bodyRoot, torso, legL, legR, domArm, offArm, ponytailPivot, isPlayerSide,
+    id: ++athleteCount, vx: 0, vz: 0, prep: 0, prepHand: 1, swingHand: 1, mood: null, mesh: root, bodyRoot, torso, legL, legR, domArm, offArm, paddle, ponytailPivot, isPlayerSide,
     hipY: HIP, head: headPivot, cycle: 0, swing: 0, swingType: 'drive', prevVx: 0
   };
 }
@@ -1722,7 +1741,7 @@ const userConfig = {
 
 function rebuildAthletes() {
   [pUser, pPartner, pCPU1, pCPU2].forEach(p => {
-    if (p && p.mesh) { scene.remove(p.mesh); p.mesh.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); for (const m of [].concat(o.material)) { if (m.map && m.map !== paddleTex) m.map.dispose(); m.dispose(); } } }); }
+    if (p && p.mesh) { scene.remove(p.mesh); p.mesh.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); for (const m of [].concat(o.material)) { if (m.map) m.map.dispose(); m.dispose(); } } }); }
   });
 
   userConfig.gender = opts.gender; userConfig.primaryHex = KITS[opts.kit][1]; userConfig.secondaryHex = KITS[opts.kit][2];
@@ -2282,7 +2301,37 @@ function updateWebcam(dt) {
    8. MOTION: running, the ready stance, a coiled wind-up, forehands and
    backhands, celebrations, the crowd, and the camera
    ============================================================================ */
-function animateAthlete(a, dt) {
+/* The wrist. Each pose says where the paddle should point and where its face should look in the world, so
+   the face meets the ball squarely whatever the arm is doing. `out` is toward the playing-hand side. */
+const wr = { m: new THREE.Matrix4(), q: new THREE.Quaternion(), p: new THREE.Quaternion(), arm: new THREE.Vector3(), x: new THREE.Vector3(), y: new THREE.Vector3(), z: new THREE.Vector3() };
+function aimPaddle(a, dt) {
+  const sgn = a.isPlayerSide ? 1 : -1, hand = a.domArm.hand;
+  hand.updateWorldMatrix(true, false); hand.getWorldQuaternion(wr.p);
+  wr.arm.set(0, -1, 0).applyQuaternion(wr.p);
+  // out, up, toward the net, share of the forearm line; then the face: out, up, net
+  let P = [-0.3, 1, 0.12, 0.25], F = [0, 0.05, 1], k = 12;
+  if (a.mood === 'win') P = [0, 1, 0, 0.6];
+  else if (a.mood === 'lose') { P = [0.15, -1, 0.1, 0.8]; F = [1, 0, 0.5]; }
+  else if (a.swing > 0) {
+    const u = 1 - a.swing / 0.66, h = a.swingHand || 1, t = clampN((u - 0.12) / 0.45, 0, 1); k = 26;
+    if (a.swingType === 'dink') { P = [h * 0.95, -0.35 + t * 0.5, 0.25, 0.35]; F = [0, 0.4, 1]; }
+    else if (a.swingType === 'erne') { P = [0.1, 1 - t * 1.1, 0.25 + t * 0.7, 0.6]; F = [0, -0.25 - t * 0.6, 1 - t * 0.5]; }
+    else if (a.swingType === 'lob') { P = [h * 0.8 * (1 - t), -0.3 + t * 1.3, 0.3, 0.4]; F = [0, 0.65 - t * 0.3, 1]; }
+    else { P = [h * (1 - t * 1.5), 0.1 + t * 0.85, 0.15, 0.3]; F = [-h * t * 0.7, 0.08, 1]; }
+  } else if (a.prep > 0.05) {
+    const w = a.prep, h = a.prepHand || 1;
+    P = [-0.3 + w * (h * 0.95 + 0.3), 1 - w * 0.6, 0.12 - w * 0.4, 0.25]; F = [h * w * 0.5, 0.05, 1]; k = 16;
+  }
+  wr.y.set(P[0] * sgn, P[1], -P[2] * sgn).normalize().addScaledVector(wr.arm, P[3]).normalize();
+  wr.z.set(F[0] * sgn, F[1], -F[2] * sgn); wr.z.addScaledVector(wr.y, -wr.z.dot(wr.y)).normalize();
+  wr.x.crossVectors(wr.y, wr.z);
+  wr.q.setFromRotationMatrix(wr.m.makeBasis(wr.x, wr.y, wr.z)).premultiply(wr.p.invert());
+  a.paddle.quaternion.slerp(wr.q, Math.min(1, dt * k));
+}
+
+function animateAthlete(a, dt) { poseAthlete(a, dt); aimPaddle(a, dt); }
+
+function poseAthlete(a, dt) {
   const sgn = a.isPlayerSide ? 1 : -1, vx = a.vx || 0, vz = a.vz || 0, spd = Math.hypot(vx, vz), HIP = a.hipY;
   const kL = a.legL.userData.knee, kR = a.legR.userData.knee, ease = (c, t, k) => c + (t - c) * Math.min(1, dt * k);
   if (Math.abs(vx - a.prevVx) > 3.2 && gs.active && Math.random() < 0.25) sfx.playSneakerSqueak();
@@ -2325,7 +2374,7 @@ function animateAthlete(a, dt) {
   if (a.swing > 0) {
     // contact happens at the start; the arm whips through, across and up
     a.swing = Math.max(0, a.swing - dt * 1.9); const u = 1 - a.swing / 0.66, thru = Math.sin(Math.min(1, u * 1.9) * Math.PI / 2), back = u > 0.6 ? (u - 0.6) / 0.4 : 0, h = a.swingHand || 1, k = 1 - back;
-    if (a.swingType === 'dink') { D.shoulder.rotation.set(sgn * (0.5 + thru * 0.7 * k), 0, 0); D.elbow.rotation.set(sgn * 0.35, 0, 0); a.torso.rotation.y = h * 0.12 * k; a.bodyRoot.position.y = Math.min(a.bodyRoot.position.y, HIP - 0.2); }
+    if (a.swingType === 'dink') { D.shoulder.rotation.set(sgn * (0.5 + thru * 0.7 * k), h < 0 ? 0.95 * k : 0, 0); D.elbow.rotation.set(sgn * 0.35, 0, 0); a.torso.rotation.y = h * 0.12 * k; a.bodyRoot.position.y = Math.min(a.bodyRoot.position.y, HIP - 0.2); }
     else if (a.swingType === 'erne' || a.swingType === 'lob') {
       const over = a.swingType === 'erne'; D.shoulder.rotation.set(sgn * (over ? 2.9 - thru * 2.2 * k : 0.2 + thru * 2.3 * k), 0, -sgn * thru * 0.3 * k); D.elbow.rotation.set(sgn * (over ? 0.5 * (1 - thru) : 0.3), 0, 0);
       a.torso.rotation.x = -sgn * (over ? 0.1 + thru * 0.35 * k : 0.05); a.torso.rotation.y = (-0.4 + thru * 0.8) * k; if (over) a.bodyRoot.position.y = HIP + Math.sin(Math.min(1, u * 1.6) * Math.PI) * 0.28;

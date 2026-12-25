@@ -1,5 +1,5 @@
 /* ============================================================================
-   2. PROCEDURAL TEXTURES (FACES, CARBON PADDLE, SKY DOMES, 3D JUMBOTRON)
+   2. PROCEDURAL TEXTURES (FACES, PADDLE ART, SKY DOMES, 3D JUMBOTRON)
    ============================================================================ */
 function createStylizedFaceTexture(skinColorHex, isFemale) {
   const c = document.createElement('canvas');
@@ -89,36 +89,29 @@ function createStylizedFaceTexture(skinColorHex, isFemale) {
   return tex;
 }
 
-function createCarbonPaddleTexture() {
+/** Paddle face art: the kit colour over a carbon throat, split on a diagonal, with a fine white keyline. */
+function createPaddleTexture(hex) {
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#111622';
-  ctx.fillRect(0, 0, 256, 256);
-
-  // Carbon-Fiber Diagonal Weave
-  ctx.strokeStyle = 'rgba(255,255,255,0.09)';
-  ctx.lineWidth = 3;
-  for (let i = -256; i < 512; i += 12) {
-    ctx.beginPath();
-    ctx.moveTo(i, 0);
-    ctx.lineTo(i + 256, 256);
-    ctx.stroke();
-  }
-  // Neon Tour Target Graphics
-  ctx.strokeStyle = '#00ffa3';
-  ctx.lineWidth = 6;
-  ctx.strokeRect(48, 42, 160, 172);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '900 32px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('PRO TOUR', 128, 128);
-  ctx.fillStyle = '#00e1ff';
-  ctx.font = '800 18px sans-serif';
-  ctx.fillText('CARBON 16MM', 128, 154);
-
-  return new THREE.CanvasTexture(c);
+  c.width = 256; c.height = 352;
+  const x = c.getContext('2d'), col = '#' + hex.toString(16).padStart(6, '0');
+  x.fillStyle = col; x.fillRect(0, 0, 256, 352);
+  const g = x.createLinearGradient(0, 0, 256, 300);
+  g.addColorStop(0, 'rgba(255,255,255,0.08)'); g.addColorStop(0.55, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,0.2)');
+  x.fillStyle = g; x.fillRect(0, 0, 256, 352);
+  x.fillStyle = '#151a24';
+  x.beginPath(); x.moveTo(0, 236); x.lineTo(256, 150); x.lineTo(256, 352); x.lineTo(0, 352); x.fill();
+  x.save(); x.clip();
+  x.strokeStyle = 'rgba(255,255,255,0.08)'; x.lineWidth = 3;
+  for (let i = -352; i < 256; i += 12) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 352, 352); x.stroke(); }
+  x.restore();
+  x.strokeStyle = '#ffffff'; x.lineWidth = 11;
+  x.beginPath(); x.moveTo(-6, 222); x.lineTo(262, 132); x.stroke();
+  const light = ((hex >> 16) * 0.3 + ((hex >> 8) & 255) * 0.59 + (hex & 255) * 0.11) > 150;
+  x.fillStyle = light ? '#151a24' : '#ffffff'; x.textAlign = 'center'; x.font = '900 58px "Saira Condensed", Impact, sans-serif';
+  x.save(); x.translate(128, 112); x.rotate(-0.32); x.fillText('ARCADE', 0, 0); x.restore();
+  const t = new THREE.CanvasTexture(c);
+  t.anisotropy = 4;
+  return t;
 }
 
 function createWiffleBallTexture() {
@@ -172,5 +165,4 @@ function updateJumbotronScreen(headline = 'WELCOME TO CENTER COURT') {
   jumboTexture.needsUpdate = true;
 }
 
-const paddleTex = createCarbonPaddleTexture();
 const ballTex = createWiffleBallTexture();
